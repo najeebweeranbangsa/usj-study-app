@@ -12,6 +12,7 @@ import SummaryScreen from '../screens/SummaryScreen';
 import SimplifierScreen from '../screens/SimplifierScreen';
 import QuizScreen from '../screens/QuizScreen';
 import FlashcardScreen from '../screens/FlashcardScreen';
+import SettingsScreen from '../screens/SettingsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -37,6 +38,7 @@ export default function RootNavigator() {
                         <Stack.Screen name="Simplifier" component={SimplifierScreen} options={{ title: 'Concept Simplifier' }} />
                         <Stack.Screen name="Quiz" component={QuizScreen} options={{ title: 'Quiz Creator' }} />
                         <Stack.Screen name="Flashcards" component={FlashcardScreen} options={{ title: 'Flashcards' }} />
+                        <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: false }} />
                     </>
                 ) : (
                     <>

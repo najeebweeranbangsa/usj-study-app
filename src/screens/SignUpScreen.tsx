@@ -4,6 +4,7 @@ import { supabase } from '../services/supabase';
 import { useNavigation } from '@react-navigation/native';
 
 export default function SignUpScreen() {
+    const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
@@ -11,16 +12,31 @@ export default function SignUpScreen() {
 
     async function signUpWithEmail() {
         setLoading(true);
+        console.log("Attempting sign up with:", email);
+
+        // Minimal signup first to test connectivity and config
         const {
             data: { session },
             error,
         } = await supabase.auth.signUp({
             email,
             password,
+            options: {
+                data: {
+                    full_name: fullName,
+                },
+            },
         });
 
-        if (error) Alert.alert('Error', error.message);
-        else if (!session) Alert.alert('Success', 'Please check your inbox for email verification!');
+        console.log("Signup result:", { session, error });
+
+        if (error) {
+            Alert.alert('Signup Error', error.message + '\n\nPlease verify your Supabase Project Settings.');
+        } else if (session) {
+            Alert.alert('Success', 'Account created!');
+        } else {
+            Alert.alert('Check Inbox', 'Please check your inbox for verification.');
+        }
 
         setLoading(false);
     }
@@ -29,6 +45,12 @@ export default function SignUpScreen() {
         <View style={styles.container}>
             <Text style={styles.title}>Create Account</Text>
             <View style={styles.inputContainer}>
+                <TextInput
+                    style={styles.input}
+                    placeholder="Full Name"
+                    onChangeText={(text) => setFullName(text)}
+                    value={fullName}
+                />
                 <TextInput
                     style={styles.input}
                     placeholder="Email"
