@@ -1,9 +1,11 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, SafeAreaView, Image } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, SafeAreaView, Image, Alert, ActivityIndicator } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import { supabase } from '../services/supabase';
 import { useAuth } from '../context/AuthContext';
 
 export default function HomeScreen() {
@@ -13,6 +15,61 @@ export default function HomeScreen() {
     // Get first name or default to 'Student'
     const fullName = user?.user_metadata?.full_name || 'Student';
     const firstName = fullName.split(' ')[0];
+
+    const [uploading, setUploading] = useState(false);
+
+    const handlePickAndUpload = async () => {
+        if (!user) return;
+
+        try {
+            const result = await DocumentPicker.getDocumentAsync({
+                type: ['application/pdf', 'text/plain'],
+                copyToCacheDirectory: true,
+            });
+
+            if (result.canceled) return;
+
+            const file = result.assets[0];
+            setUploading(true);
+
+            // Create form data
+            const formData = new FormData();
+            formData.append('file', {
+                uri: file.uri,
+                name: file.name,
+                type: file.mimeType || 'application/octet-stream',
+            } as any);
+
+            // Process file name
+            const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+            const fileName = `${user.id}/${Date.now()}_${sanitizedFileName}`;
+
+            // Upload to Supabase
+            const { error } = await supabase.storage
+                .from('notes')
+                .upload(fileName, formData, {
+                    contentType: file.mimeType ?? undefined,
+                    upsert: false
+                });
+
+            if (error) throw error;
+
+            Alert.alert(
+                'Success',
+                'Study material uploaded!',
+                [
+                    { text: 'Go to Library', onPress: () => navigation.navigate('Library') },
+                    { text: 'Stay Here', style: 'cancel' }
+                ]
+            );
+
+        } catch (error: any) {
+            console.log('Upload error:', error);
+            Alert.alert('Error', error.message || 'Failed to upload.');
+        } finally {
+            setUploading(false);
+        }
+    };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -29,7 +86,7 @@ export default function HomeScreen() {
                         </View>
                         <Text style={styles.headerTitle}>StudyBuddy</Text>
                     </View>
-                    <View style={styles.avatar}>
+                    <TouchableOpacity style={styles.avatar} onPress={() => navigation.navigate('SettingsTab')}>
                         {user?.user_metadata?.avatar_url ? (
                             <Image
                                 source={{ uri: user.user_metadata.avatar_url }}
@@ -38,7 +95,7 @@ export default function HomeScreen() {
                         ) : (
                             <Text style={styles.avatarText}>{firstName[0]}</Text>
                         )}
-                    </View>
+                    </TouchableOpacity>
                 </View>
 
                 {/* Hero Card */}
@@ -89,56 +146,32 @@ export default function HomeScreen() {
                 </View>
 
                 {/* Transform Action */}
+                {/* Transform Action */}
                 <TouchableOpacity
                     style={styles.transformCard}
-                    onPress={() => navigation.navigate('NoteUpload')}
+                    onPress={handlePickAndUpload}
+                    disabled={uploading}
                 >
                     <View style={styles.transformIconContainer}>
-                        <Feather name="upload-cloud" size={32} color="#7165FA" />
+                        {uploading ? (
+                            <ActivityIndicator size="small" color="#5B50F6" />
+                        ) : (
+                            <Feather name="upload-cloud" size={32} color="#7165FA" />
+                        )}
                     </View>
-                    <Text style={styles.transformTitle}>Transform Study Material</Text>
-                    <Text style={styles.transformSubtitle}>Paste notes or drop a PDF to begin</Text>
+                    <Text style={styles.transformTitle}>
+                        {uploading ? 'Uploading...' : 'Transform Study Material'}
+                    </Text>
+                    <Text style={styles.transformSubtitle}>
+                        {uploading ? 'Please wait a moment' : 'Paste notes or drop a PDF to begin'}
+                    </Text>
                 </TouchableOpacity>
-
-                {/* Extra Quick Actions (To keep other features accessible) */}
-                <View style={styles.quickActions}>
-                    <TouchableOpacity onPress={() => navigation.navigate('Summary')} style={styles.quickActionBtn}>
-                        <Text style={styles.quickActionText}>Summary</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => navigation.navigate('Simplifier')} style={styles.quickActionBtn}>
-                        <Text style={styles.quickActionText}>Simplifier</Text>
-                    </TouchableOpacity>
-                </View>
 
             </ScrollView>
-
-            {/* Bottom Navigation */}
-            <View style={styles.bottomNav}>
-                <TouchableOpacity style={styles.navItemActive} onPress={() => { }}>
-                    <Feather name="home" size={24} color="#5B50F6" />
-                    <Text style={[styles.navText, styles.navTextActive]}>HOME</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.navItem} onPress={() => { }}>
-                    <Feather name="book" size={24} color="#A0A0A0" />
-                    <Text style={styles.navText}>LIBRARY</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('NoteUpload')}>
-                    <Feather name="zap" size={24} color="#A0A0A0" />
-                    <Text style={styles.navText}>STUDY</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.navItem} onPress={() => { }}>
-                    <Feather name="bar-chart" size={24} color="#A0A0A0" />
-                    <Text style={styles.navText}>STATS</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Settings')}>
-                    {/* Hacky way to sign out/go back for now since we replaced the whole screen */}
-                    <Feather name="settings" size={24} color="#A0A0A0" />
-                    <Text style={styles.navText}>SETTINGS</Text>
-                </TouchableOpacity>
-            </View>
         </SafeAreaView>
     );
 }
+
 
 const styles = StyleSheet.create({
     container: {
@@ -325,33 +358,5 @@ const styles = StyleSheet.create({
         color: '#555',
         fontWeight: '600'
     },
-    bottomNav: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: 80,
-        backgroundColor: '#FFF',
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        alignItems: 'center',
-        paddingBottom: 20, // For safer views on iPhone X+
-        borderTopWidth: 1,
-        borderTopColor: '#F0F2F5',
-    },
-    navItem: {
-        alignItems: 'center',
-    },
-    navItemActive: {
-        alignItems: 'center',
-    },
-    navText: {
-        fontSize: 10,
-        color: '#A0A0A0',
-        marginTop: 4,
-        fontWeight: 'bold',
-    },
-    navTextActive: {
-        color: '#5B50F6',
-    },
+
 });

@@ -7,6 +7,7 @@ import { ActivityIndicator, View } from 'react-native';
 import LoginScreen from '../screens/LoginScreen';
 import SignUpScreen from '../screens/SignUpScreen';
 import HomeScreen from '../screens/HomeScreen';
+import LibraryScreen from '../screens/LibraryScreen';
 import NoteUploadScreen from '../screens/NoteUploadScreen';
 import SummaryScreen from '../screens/SummaryScreen';
 import SimplifierScreen from '../screens/SimplifierScreen';
@@ -15,6 +16,8 @@ import FlashcardScreen from '../screens/FlashcardScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 
 const Stack = createNativeStackNavigator();
+
+import MainTabNavigator from './MainTabNavigator';
 
 export default function RootNavigator() {
     const { session, loading } = useAuth();
@@ -32,13 +35,15 @@ export default function RootNavigator() {
             <Stack.Navigator>
                 {session ? (
                     <>
-                        <Stack.Screen name="Home" component={HomeScreen} />
+                        {/* The Key Change: MainTabs handles Home, Library, Settings, etc */}
+                        <Stack.Screen name="MainTabs" component={MainTabNavigator} options={{ headerShown: false }} />
+
+                        {/* Nested screens (details, upload, etc) sit on top of tabs */}
                         <Stack.Screen name="NoteUpload" component={NoteUploadScreen} options={{ title: 'Upload Note' }} />
                         <Stack.Screen name="Summary" component={SummaryScreen} options={{ title: 'AI Summary' }} />
                         <Stack.Screen name="Simplifier" component={SimplifierScreen} options={{ title: 'Concept Simplifier' }} />
                         <Stack.Screen name="Quiz" component={QuizScreen} options={{ title: 'Quiz Creator' }} />
                         <Stack.Screen name="Flashcards" component={FlashcardScreen} options={{ title: 'Flashcards' }} />
-                        <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: false }} />
                     </>
                 ) : (
                     <>

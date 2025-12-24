@@ -2,23 +2,63 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { aiService } from '../services/ai';
 
+import { useRoute, RouteProp } from '@react-navigation/native';
+import * as FileSystem from 'expo-file-system/legacy';
+
+type ParamList = {
+    Summary: {
+        fileUrl?: string;
+        fileName?: string;
+    };
+};
+
 export default function SummaryScreen() {
+    const route = useRoute<RouteProp<ParamList, 'Summary'>>();
+    const { fileUrl, fileName } = route.params || {};
+
     const [inputText, setInputText] = useState('');
     const [summary, setSummary] = useState('');
     const [loading, setLoading] = useState(false);
 
-    const handleGenerateSummary = async () => {
-        if (!inputText.trim()) {
-            Alert.alert('Error', 'Please enter some text to summarize.');
-            return;
-        }
+    // Initial check - if fileUrl exists, auto-generate (optional, or wait for user click)
+    // For now, let's pre-fill the name and let user click generate
 
+    const handleGenerateSummary = async () => {
         setLoading(true);
         try {
-            const result = await aiService.generateSummary(inputText);
-            setSummary(result);
+            if (fileUrl) {
+                // Handle PDF/File URL
+                console.log('Downloading file...', fileUrl);
+                const fileUri = FileSystem.documentDirectory + (fileName || 'temp.pdf');
+                const downloadRes = await FileSystem.downloadAsync(fileUrl, fileUri);
+
+                if (downloadRes.status !== 200) {
+                    throw new Error('Failed to download file');
+                }
+
+                const base64 = await FileSystem.readAsStringAsync(fileUri, {
+                    encoding: FileSystem.EncodingType.Base64,
+                });
+
+                const result = await aiService.generateSummaryFromPdf(base64);
+                setSummary(result);
+
+            } else {
+                // Handle Text Input
+                if (!inputText.trim()) {
+                    Alert.alert('Error', 'Please enter some text to summarize.');
+                    setLoading(false);
+                    return;
+                }
+                const result = await aiService.generateSummary(inputText);
+                setSummary(result);
+            }
         } catch (error: any) {
-            Alert.alert('Error', 'Failed to generate summary. Please check your API key and connection.');
+            console.error('Full Error Object:', error);
+            if (error.message) console.error('Error Message:', error.message);
+            if (error.response) console.error('Error Response:', error.response);
+
+            Alert.alert('Error', `Failed: ${error.message || 'Unknown error'}`);
         } finally {
             setLoading(false);
         }
@@ -28,17 +68,27 @@ export default function SummaryScreen() {
         <ScrollView contentContainerStyle={styles.container}>
             <Text style={styles.title}>AI Summary Generator</Text>
 
-            <TextInput
-                style={styles.input}
-                placeholder="Paste your notes here..."
-                multiline
-                numberOfLines={6}
-                value={inputText}
-                onChangeText={setInputText}
-            />
+            {fileName && (
+                <View style={styles.fileBadge}>
+                    <Text style={styles.fileBadgeText}>File: {fileName}</Text>
+                </View>
+            )}
+
+            {!fileUrl && (
+                <TextInput
+                    style={styles.input}
+                    placeholder="Paste your notes here..."
+                    multiline
+                    numberOfLines={6}
+                    value={inputText}
+                    onChangeText={setInputText}
+                />
+            )}
 
             <TouchableOpacity style={styles.button} onPress={handleGenerateSummary} disabled={loading}>
-                {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Generate Summary</Text>}
+                {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>
+                    {fileUrl ? 'Generate PDF Summary' : 'Generate Summary'}
+                </Text>}
             </TouchableOpacity>
 
             {summary ? (
@@ -99,5 +149,16 @@ const styles = StyleSheet.create({
         fontSize: 16,
         lineHeight: 24,
         color: '#333',
+    },
+    fileBadge: {
+        backgroundColor: '#F0F2F5',
+        padding: 10,
+        borderRadius: 8,
+        marginBottom: 20,
+        alignSelf: 'flex-start',
+    },
+    fileBadgeText: {
+        color: '#5B50F6',
+        fontWeight: '600',
     },
 });

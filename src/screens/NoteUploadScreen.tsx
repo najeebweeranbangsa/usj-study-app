@@ -3,11 +3,15 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } fr
 import * as DocumentPicker from 'expo-document-picker';
 import { supabase } from '../services/supabase';
 import { useAuth } from '../context/AuthContext';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 export default function NoteUploadScreen() {
     const [file, setFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
     const [uploading, setUploading] = useState(false);
     const { user } = useAuth();
+
+    const navigation = useNavigation<NativeStackNavigationProp<any>>();
 
     const pickDocument = async () => {
         try {
@@ -49,10 +53,27 @@ export default function NoteUploadScreen() {
 
             if (error) throw error;
 
-            Alert.alert('Success', 'Note uploaded successfully!');
-            setFile(null);
+            Alert.alert(
+                'Success',
+                'Note uploaded successfully!',
+                [
+                    {
+                        text: 'OK',
+                        onPress: () => {
+                            setFile(null);
+                            navigation.navigate('Library');
+                        }
+                    }
+                ]
+            );
+
         } catch (error: any) {
-            Alert.alert('Error', error.message || 'Failed to upload note.');
+            console.log('Upload error:', error);
+            if (error.message.includes('bucket not found') || error.error === 'Bucket not found') {
+                Alert.alert('Configuration Error', 'The "notes" storage bucket is missing in Supabase. Please create a public bucket named "notes".');
+            } else {
+                Alert.alert('Error', error.message || 'Failed to resize upload note.');
+            }
         } finally {
             setUploading(false);
         }

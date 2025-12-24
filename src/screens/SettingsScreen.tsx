@@ -10,12 +10,16 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 
+import DateTimePicker from '@react-native-community/datetimepicker';
+
 // Configure Notifications Handler (Only if on a device or effectively mocked)
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
         shouldShowAlert: true,
         shouldPlaySound: true,
         shouldSetBadge: false,
+        shouldShowBanner: true,
+        shouldShowList: true,
     }),
 });
 
@@ -32,39 +36,57 @@ export default function SettingsScreen() {
     const [profileModalVisible, setProfileModalVisible] = useState(false);
     const [tempName, setTempName] = useState(fullName);
 
-    // Preferences
-    const [studyReminders, setStudyReminders] = useState(false);
-    const [pushNotifications, setPushNotifications] = useState(true);
-
     // Password Change Modal
     const [passwordModalVisible, setPasswordModalVisible] = useState(false);
     const [newPassword, setNewPassword] = useState('');
 
-    // Load initial reminders state (mocked or from storage)
-    // In a real app, check `Notifications.getAllScheduledNotificationsAsync`
+    // Preferences
+    const [studyReminders, setStudyReminders] = useState(false);
+    const [pushNotifications, setPushNotifications] = useState(true);
+
+    // Reminder Time State
+    const [reminderTime, setReminderTime] = useState(new Date(new Date().setHours(18, 0, 0, 0))); // Default 6 PM
+    const [showTimePicker, setShowTimePicker] = useState(false);
+
+
 
     async function handleReminderToggle(value: boolean) {
         setStudyReminders(value);
         if (value) {
-            await scheduleDailyReminder();
+            await scheduleDailyReminder(reminderTime);
         } else {
             await cancelReminders();
         }
     }
 
-    async function scheduleDailyReminder() {
+    const onTimeChange = (event: any, selectedDate?: Date) => {
+        setShowTimePicker(false);
+        if (selectedDate) {
+            setReminderTime(selectedDate);
+            if (studyReminders) {
+                // Reschedule if enabled
+                scheduleDailyReminder(selectedDate);
+            }
+        }
+    };
+
+    async function scheduleDailyReminder(time: Date = reminderTime) {
         if (!Device.isDevice) {
-            Alert.alert('Emulator', 'Push Notifications only work on physical devices.');
+            // ... existing warning ...
             setStudyReminders(false);
             return;
         }
 
+        // ... permissions check ...
         const { status } = await Notifications.requestPermissionsAsync();
         if (status !== 'granted') {
-            Alert.alert('Permission denied', 'Enable notifications in settings to use reminders.');
+            // ... existing alert ...
             setStudyReminders(false);
             return;
         }
+
+        // Cancel old ones before scheduling new one
+        await Notifications.cancelAllScheduledNotificationsAsync();
 
         await Notifications.scheduleNotificationAsync({
             content: {
@@ -73,11 +95,13 @@ export default function SettingsScreen() {
             },
             trigger: {
                 type: Notifications.SchedulableTriggerInputTypes.DAILY,
-                hour: 18, // 6 PM
-                minute: 0,
+                hour: time.getHours(),
+                minute: time.getMinutes(),
             },
         });
-        Alert.alert('Reminders On', 'You will be notified daily at 6:00 PM.');
+
+        const timeString = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        Alert.alert('Reminders On', `You will be notified daily at ${timeString}.`);
     }
 
     async function cancelReminders() {
@@ -86,8 +110,6 @@ export default function SettingsScreen() {
         }
         Alert.alert('Reminders Off', 'Daily study reminders cancelled.');
     }
-
-    // ... (pickImage and uploadAvatar remain essentially the same, removed individual edit toggles)
 
     async function pickImage() {
         try {
@@ -127,14 +149,12 @@ export default function SettingsScreen() {
             if (updateError) throw updateError;
 
             setAvatarUrl(publicUrl);
-            // Alert.alert('Success', 'Profile picture updated!'); // Optional in modal flow
         } catch (error: any) {
             Alert.alert('Upload Error', error.message);
         } finally {
             setUploading(false);
         }
     }
-
 
     async function saveProfileChanges() {
         if (!tempName.trim()) return;
@@ -151,8 +171,6 @@ export default function SettingsScreen() {
         }
         setLoading(false);
     }
-
-    // ... (handleChangePassword and handleSignOut remain same)
 
     async function handleChangePassword() {
         if (newPassword.length < 6) {
@@ -174,7 +192,6 @@ export default function SettingsScreen() {
     async function handleSignOut() {
         await supabase.auth.signOut();
     }
-
 
     return (
         <SafeAreaView style={styles.container}>
@@ -220,7 +237,13 @@ export default function SettingsScreen() {
                     <View style={styles.preferenceRow}>
                         <View>
                             <Text style={styles.prefTitle}>Study Reminders</Text>
-                            <Text style={styles.prefSubtitle}>Daily notification at 6:00 PM</Text>
+                            <TouchableOpacity onPress={() => setShowTimePicker(true)}>
+                                <Text style={styles.prefSubtitle}>
+                                    Daily at <Text style={{ color: '#5B50F6', fontWeight: 'bold' }}>
+                                        {reminderTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </Text>
+                                </Text>
+                            </TouchableOpacity>
                         </View>
                         <Switch
                             value={studyReminders}
@@ -229,7 +252,18 @@ export default function SettingsScreen() {
                             thumbColor={'#fff'}
                         />
                     </View>
+
+                    {showTimePicker && (
+                        <DateTimePicker
+                            value={reminderTime}
+                            mode="time"
+                            display="default"
+                            onChange={onTimeChange}
+                        />
+                    )}
+
                     <View style={styles.divider} />
+
                     <View style={styles.preferenceRow}>
                         <View>
                             <Text style={styles.prefTitle}>Push Notifications</Text>
@@ -304,7 +338,7 @@ export default function SettingsScreen() {
                 </View>
             </Modal>
 
-            {/* Change Password Modal (Reused styles) */}
+            {/* Change Password Modal */}
             <Modal
                 animationType="slide"
                 transparent={true}
