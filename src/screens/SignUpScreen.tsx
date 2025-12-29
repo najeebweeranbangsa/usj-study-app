@@ -1,29 +1,59 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Alert, StyleSheet, ActivityIndicator, Image } from 'react-native';
 import { supabase } from '../services/supabase';
 import { useNavigation } from '@react-navigation/native';
+import { Feather } from '@expo/vector-icons';
 
 export default function SignUpScreen() {
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const navigation = useNavigation();
 
+    const validateInput = () => {
+        const trimmedFullName = fullName.trim();
+        const trimmedEmail = email.trim();
+        const trimmedPassword = password.trim();
+
+        if (!trimmedFullName || !trimmedEmail || !trimmedPassword) {
+            Alert.alert('Missing Fields', 'Please fill in all fields.');
+            return false;
+        }
+        if (trimmedPassword.length < 6) {
+            Alert.alert('Weak Password', 'Password should be at least 6 characters.');
+            return false;
+        }
+        // Basic email validation
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(trimmedEmail)) {
+            Alert.alert('Invalid Email', 'Please enter a valid email address.');
+            return false;
+        }
+        return true;
+    };
+
     async function signUpWithEmail() {
+        if (!validateInput()) return;
+
         setLoading(true);
-        console.log("Attempting sign up with:", email);
+        const trimmedEmail = email.trim();
+        const trimmedPassword = password.trim();
+        const trimmedFullName = fullName.trim();
+
+        console.log("Attempting sign up with:", trimmedEmail);
 
         // Minimal signup first to test connectivity and config
         const {
             data: { session },
             error,
         } = await supabase.auth.signUp({
-            email,
-            password,
+            email: trimmedEmail,
+            password: trimmedPassword,
             options: {
                 data: {
-                    full_name: fullName,
+                    full_name: trimmedFullName,
                 },
             },
         });
@@ -31,7 +61,15 @@ export default function SignUpScreen() {
         console.log("Signup result:", { session, error });
 
         if (error) {
-            Alert.alert('Signup Error', error.message + '\n\nPlease verify your Supabase Project Settings.');
+            if (error.message.includes('rate limit')) {
+                Alert.alert('Rate Limit Exceeded', 'Too many requests. Please try again later.');
+            } else if (error.message.includes('confirmation email')) {
+                Alert.alert('Email Service Error', 'Unable to send confirmation email. usage limit may have been reached on the server.');
+            } else if (error.message.includes('is invalid')) {
+                Alert.alert('Invalid Email Domain', 'The email domain might be blocked or invalid. Please try a real email address (e.g., gmail.com).');
+            } else {
+                Alert.alert('Signup Error', error.message);
+            }
         } else if (session) {
             Alert.alert('Success', 'Account created!');
         } else {
@@ -43,6 +81,10 @@ export default function SignUpScreen() {
 
     return (
         <View style={styles.container}>
+            <Image
+                source={require('../../assets/icon.png')}
+                style={styles.logo}
+            />
             <Text style={styles.title}>Create Account</Text>
             <View style={styles.inputContainer}>
                 <TextInput
@@ -58,14 +100,19 @@ export default function SignUpScreen() {
                     value={email}
                     autoCapitalize="none"
                 />
-                <TextInput
-                    style={styles.input}
-                    placeholder="Password"
-                    onChangeText={(text) => setPassword(text)}
-                    value={password}
-                    secureTextEntry={true}
-                    autoCapitalize="none"
-                />
+                <View style={styles.passwordContainer}>
+                    <TextInput
+                        style={styles.passwordInput}
+                        placeholder="Password"
+                        onChangeText={(text) => setPassword(text)}
+                        value={password}
+                        secureTextEntry={!showPassword}
+                        autoCapitalize="none"
+                    />
+                    <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
+                        <Feather name={showPassword ? "eye" : "eye-off"} size={20} color="gray" />
+                    </TouchableOpacity>
+                </View>
             </View>
             <View style={styles.buttonContainer}>
                 <TouchableOpacity style={styles.button} onPress={signUpWithEmail} disabled={loading}>
@@ -86,6 +133,13 @@ const styles = StyleSheet.create({
         padding: 20,
         backgroundColor: '#f5f5f5',
     },
+    logo: {
+        width: 100,
+        height: 100,
+        marginBottom: 20,
+        borderRadius: 20,
+        alignSelf: 'center',
+    },
     title: {
         fontSize: 28,
         fontWeight: 'bold',
@@ -104,11 +158,27 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#ddd',
     },
+    passwordContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff',
+        borderRadius: 10,
+        marginBottom: 10,
+        borderWidth: 1,
+        borderColor: '#ddd',
+    },
+    passwordInput: {
+        flex: 1,
+        padding: 15,
+    },
+    eyeIcon: {
+        padding: 10,
+    },
     buttonContainer: {
         alignItems: 'center',
     },
     button: {
-        backgroundColor: '#34C759',
+        backgroundColor: '#007AFF',
         padding: 15,
         borderRadius: 10,
         width: '100%',

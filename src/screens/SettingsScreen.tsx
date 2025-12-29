@@ -72,36 +72,57 @@ export default function SettingsScreen() {
 
     async function scheduleDailyReminder(time: Date = reminderTime) {
         if (!Device.isDevice) {
-            // ... existing warning ...
+            Alert.alert('Emulator', 'Push notifications only work on physical devices.');
             setStudyReminders(false);
             return;
         }
 
-        // ... permissions check ...
-        const { status } = await Notifications.requestPermissionsAsync();
-        if (status !== 'granted') {
-            // ... existing alert ...
+        const { status: existingStatus } = await Notifications.getPermissionsAsync();
+        let finalStatus = existingStatus;
+        if (existingStatus !== 'granted') {
+            const { status } = await Notifications.requestPermissionsAsync();
+            finalStatus = status;
+        }
+        if (finalStatus !== 'granted') {
+            Alert.alert('Permission needed', 'Please enable notifications in settings to get reminders.');
             setStudyReminders(false);
             return;
+        }
+
+        // Required for Android
+        if (Platform.OS === 'android') {
+            await Notifications.setNotificationChannelAsync('study-reminders', {
+                name: 'Study Reminders',
+                importance: Notifications.AndroidImportance.HIGH,
+                vibrationPattern: [0, 250, 250, 250],
+                lightColor: '#5B50F6',
+            });
         }
 
         // Cancel old ones before scheduling new one
         await Notifications.cancelAllScheduledNotificationsAsync();
 
-        await Notifications.scheduleNotificationAsync({
-            content: {
-                title: "Time to Study! 📚",
-                body: "Keep your streak alive. 15 minutes a day makes a difference.",
-            },
-            trigger: {
-                type: Notifications.SchedulableTriggerInputTypes.DAILY,
-                hour: time.getHours(),
-                minute: time.getMinutes(),
-            },
-        });
+        try {
+            await Notifications.scheduleNotificationAsync({
+                content: {
+                    title: "Time to Study! 📚",
+                    body: "Keep your streak alive. 15 minutes a day makes a difference.",
+                    sound: true,
+                },
+                trigger: {
+                    type: Notifications.SchedulableTriggerInputTypes.DAILY,
+                    hour: time.getHours(),
+                    minute: time.getMinutes(),
+                },
+            });
 
-        const timeString = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        Alert.alert('Reminders On', `You will be notified daily at ${timeString}.`);
+            const timeString = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            Alert.alert('Reminders On', `You will be notified daily at ${timeString}.`);
+        } catch (error: any) {
+            console.log("Scheduling error:", error);
+            Alert.alert("Error", "Failed to schedule reminder.");
+            setStudyReminders(false);
+        }
     }
 
     async function cancelReminders() {

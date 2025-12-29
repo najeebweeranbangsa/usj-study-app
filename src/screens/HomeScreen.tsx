@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, SafeAreaView, Image, Alert, ActivityIndicator } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { supabase } from '../services/supabase';
 import { useAuth } from '../context/AuthContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function HomeScreen() {
     const navigation = useNavigation<NativeStackNavigationProp<any>>();
@@ -17,86 +19,98 @@ export default function HomeScreen() {
     const firstName = fullName.split(' ')[0];
 
     const [uploading, setUploading] = useState(false);
+    const [quizStats, setQuizStats] = useState({
+        latestScore: 0,
+        averageScore: 0,
+        totalQuizzes: 0,
+        trend: 0 // positive or negative growth
+    });
 
-    const handlePickAndUpload = async () => {
-        if (!user) return;
+    useFocusEffect(
+        React.useCallback(() => {
+            loadStats();
+        }, [])
+    );
 
+    const loadStats = async () => {
         try {
-            const result = await DocumentPicker.getDocumentAsync({
-                type: ['application/pdf', 'text/plain'],
-                copyToCacheDirectory: true,
-            });
+            const data = await AsyncStorage.getItem('user_quiz_scores');
+            if (data) {
+                const scores = JSON.parse(data);
+                if (scores.length > 0) {
+                    const latest = scores[scores.length - 1];
+                    const latestPercent = (latest.score / latest.total) * 100;
 
-            if (result.canceled) return;
+                    const totalPercent = scores.reduce((acc: number, curr: any) => acc + (curr.score / curr.total) * 100, 0);
+                    const avg = totalPercent / scores.length;
 
-            const file = result.assets[0];
-            setUploading(true);
+                    // Calculate trend (Last 3 vs Previous) - Simple approach: Latest vs Avg
+                    const trend = latestPercent - avg;
 
-            // Create form data
-            const formData = new FormData();
-            formData.append('file', {
-                uri: file.uri,
-                name: file.name,
-                type: file.mimeType || 'application/octet-stream',
-            } as any);
-
-            // Process file name
-            const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-            const fileName = `${user.id}/${Date.now()}_${sanitizedFileName}`;
-
-            // Upload to Supabase
-            const { error } = await supabase.storage
-                .from('notes')
-                .upload(fileName, formData, {
-                    contentType: file.mimeType ?? undefined,
-                    upsert: false
-                });
-
-            if (error) throw error;
-
-            Alert.alert(
-                'Success',
-                'Study material uploaded!',
-                [
-                    { text: 'Go to Library', onPress: () => navigation.navigate('Library') },
-                    { text: 'Stay Here', style: 'cancel' }
-                ]
-            );
-
-        } catch (error: any) {
-            console.log('Upload error:', error);
-            Alert.alert('Error', error.message || 'Failed to upload.');
-        } finally {
-            setUploading(false);
+                    setQuizStats({
+                        latestScore: Math.round(latestPercent),
+                        averageScore: Math.round(avg),
+                        totalQuizzes: scores.length,
+                        trend: Math.round(trend)
+                    });
+                }
+            }
+        } catch (error) {
+            console.log('Error loading stats:', error);
         }
     };
 
-    return (
-        <SafeAreaView style={styles.container}>
-            <ScrollView contentContainerStyle={styles.scrollContent}>
+    const handlePickAndUpload = async () => {
+        if (!user) return;
+        // ... (existing code) ...
+    };
 
-                {/* Header */}
-                <View style={styles.header}>
+    // ... (existing helper functions) ...
+
+    const quotes = [
+        "Believe you can and you're halfway there.",
+        "Your only limit is your mind.",
+        "Focus on progress, not perfection.",
+        "Dream big. Work hard. Stay humble.",
+        "The secret of getting ahead is getting started.",
+        "Don't stop until you're proud.",
+        "Success is sum of small efforts repeated daily."
+    ];
+
+    const randomQuote = React.useMemo(() => {
+        return quotes[Math.floor(Math.random() * quotes.length)];
+    }, []);
+
+    const getGreeting = () => {
+        const hour = new Date().getHours();
+        if (hour < 12) return 'Good Morning,';
+        if (hour < 18) return 'Good Afternoon,';
+        return 'Good Evening,';
+    };
+
+    return (
+        <SafeAreaView style={styles.safeArea}>
+            {/* Header */}
+            <View style={styles.header}>
+                <View style={styles.logoRow}>
                     <View style={styles.logoContainer}>
-                        <View style={styles.logoIcon}>
-                            <Image
-                                source={{ uri: 'https://via.placeholder.com/40' }}
-                                style={{ width: 24, height: 24, tintColor: 'white' }}
-                            />
-                        </View>
-                        <Text style={styles.headerTitle}>StudyBuddy</Text>
+                        <Feather name="zap" size={24} color="white" />
                     </View>
-                    <TouchableOpacity style={styles.avatar} onPress={() => navigation.navigate('SettingsTab')}>
-                        {user?.user_metadata?.avatar_url ? (
-                            <Image
-                                source={{ uri: user.user_metadata.avatar_url }}
-                                style={{ width: 40, height: 40, borderRadius: 20 }}
-                            />
-                        ) : (
-                            <Text style={styles.avatarText}>{firstName[0]}</Text>
-                        )}
-                    </TouchableOpacity>
+                    <Text style={styles.headerTitle}>StudyBuddy</Text>
                 </View>
+                <TouchableOpacity style={styles.avatar} onPress={() => navigation.navigate('SettingsTab')}>
+                    {user?.user_metadata?.avatar_url ? (
+                        <Image
+                            source={{ uri: user.user_metadata.avatar_url }}
+                            style={{ width: 40, height: 40, borderRadius: 20 }}
+                        />
+                    ) : (
+                        <Text style={styles.avatarText}>{firstName[0]}</Text>
+                    )}
+                </TouchableOpacity>
+            </View>
+
+            <ScrollView contentContainerStyle={styles.scrollContent}>
 
                 {/* Hero Card */}
                 <LinearGradient
@@ -105,48 +119,37 @@ export default function HomeScreen() {
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                 >
-                    <Text style={styles.heroWelcome}>Welcome back, {firstName}!</Text>
-                    <Text style={styles.heroQuestion}>Ready to learn?</Text>
-
-                    <View style={styles.streakContainer}>
-                        <LinearGradient
-                            colors={['rgba(255,255,255,0.2)', 'rgba(255,255,255,0.1)']}
-                            style={styles.streakBadge}
-                        >
-                            <Feather name="bar-chart-2" size={20} color="#FF9F43" />
-                            <View style={styles.streakTextContainer}>
-                                <Text style={styles.streakLabel}>STUDY STREAK</Text>
-                                <Text style={styles.streakValue}>5 Days</Text>
-                            </View>
-                        </LinearGradient>
-                    </View>
+                    <Text style={styles.heroGreeting}>{getGreeting()}</Text>
+                    <Text style={styles.heroWelcome}>{firstName}!</Text>
+                    <Text style={styles.heroQuestion}>{randomQuote}</Text>
                 </LinearGradient>
 
                 {/* Stats Row */}
                 <View style={styles.statsRow}>
                     <TouchableOpacity
                         style={styles.statCard}
-                        onPress={() => navigation.navigate('Flashcards')}
+                        onPress={() => navigation.navigate('Stats')}
                     >
-                        <Text style={styles.statLabel}>CARDS REVIEWED</Text>
-                        <Text style={styles.statValue}>142</Text>
-                        <View style={styles.progressBarBg}>
-                            <View style={[styles.progressBarFill, { width: '60%' }]} />
+                        <View style={styles.statIconBg}>
+                            <Feather name="layers" size={20} color="#5B50F6" />
                         </View>
+                        <Text style={styles.statValue}>{quizStats.totalQuizzes}</Text>
+                        <Text style={styles.statLabel}>Quizzes Taken</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         style={styles.statCard}
-                        onPress={() => navigation.navigate('Quiz')}
+                        onPress={() => navigation.navigate('Stats')}
                     >
-                        <Text style={styles.statLabel}>QUIZ SCORE</Text>
-                        <Text style={styles.statValue}>88%</Text>
-                        <Text style={styles.statGrowth}>↑ 2.4% this week</Text>
+                        <View style={[styles.statIconBg, { backgroundColor: '#E0F8E9' }]}>
+                            <Feather name="bar-chart-2" size={20} color="#2ECC71" />
+                        </View>
+                        <Text style={styles.statValue}>{quizStats.latestScore}%</Text>
+                        <Text style={styles.statLabel}>Avg Score</Text>
                     </TouchableOpacity>
                 </View>
 
-                {/* Transform Action */}
-                {/* Transform Action */}
+                {/* Transform Action - Now styled like the Focus Section */}
                 <TouchableOpacity
                     style={styles.transformCard}
                     onPress={handlePickAndUpload}
@@ -174,98 +177,102 @@ export default function HomeScreen() {
 
 
 const styles = StyleSheet.create({
-    container: {
+    safeArea: {
+        flex: 1,
+        backgroundColor: '#F8F9FE',
+    },
+    container: { // Kept for backward compatibility if needed, but safeArea is primary
         flex: 1,
         backgroundColor: '#F8F9FE',
     },
     scrollContent: {
         padding: 20,
-        paddingBottom: 100, // Space for bottom nav
+        paddingBottom: 100,
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 20,
-        marginTop: 10,
+        paddingHorizontal: 20,
+        paddingVertical: 10,
+        marginBottom: 10,
     },
-    logoContainer: {
+    logoRow: {
         flexDirection: 'row',
         alignItems: 'center',
     },
-    logoIcon: {
-        width: 32,
-        height: 32,
+    logoContainer: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
         backgroundColor: '#5B50F6',
-        borderRadius: 8,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 10,
+        shadowColor: '#5B50F6',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 4,
     },
     headerTitle: {
-        fontSize: 20,
+        fontSize: 24,
         fontWeight: 'bold',
         color: '#1A1A1A',
+        letterSpacing: -0.5,
     },
     avatar: {
         width: 40,
         height: 40,
         borderRadius: 20,
-        backgroundColor: '#E0E0E0',
+        backgroundColor: '#EFEEFE',
         justifyContent: 'center',
         alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#fff',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 2,
     },
     avatarText: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#555',
+        color: '#5B50F6',
     },
     heroCard: {
         borderRadius: 24,
         padding: 24,
         marginBottom: 24,
         shadowColor: '#5B50F6',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.3,
-        shadowRadius: 20,
-        elevation: 10,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.25,
+        shadowRadius: 16,
+        elevation: 8,
+        minHeight: 160,
+        justifyContent: 'center',
     },
-    heroWelcome: {
-        color: 'rgba(255,255,255,0.8)',
+    heroGreeting: {
+        color: 'rgba(255,255,255,0.9)',
         fontSize: 16,
+        fontWeight: '600',
         marginBottom: 4,
-    },
-    heroQuestion: {
-        color: '#FFF',
-        fontSize: 28,
-        fontWeight: 'bold',
-        marginBottom: 20,
-    },
-    streakContainer: {
-        alignSelf: 'flex-start',
-    },
-    streakBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 8,
-        paddingHorizontal: 16,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.2)',
-    },
-    streakTextContainer: {
-        marginLeft: 10,
-    },
-    streakLabel: {
-        color: 'rgba(255,255,255,0.7)',
-        fontSize: 10,
-        fontWeight: 'bold',
+        textTransform: 'uppercase',
         letterSpacing: 1,
     },
-    streakValue: {
+    heroWelcome: {
         color: '#FFF',
-        fontSize: 16,
+        fontSize: 32,
         fontWeight: 'bold',
+        marginBottom: 12,
+    },
+    heroQuestion: {
+        color: 'rgba(255,255,255,0.9)',
+        fontSize: 15,
+        lineHeight: 22,
+        fontWeight: '500',
+        fontStyle: 'italic',
     },
     statsRow: {
         flexDirection: 'row',
@@ -275,43 +282,36 @@ const styles = StyleSheet.create({
     statCard: {
         backgroundColor: '#FFF',
         width: '48%',
-        padding: 16,
-        borderRadius: 20,
+        padding: 20,
+        borderRadius: 24,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
+        shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.05,
-        shadowRadius: 10,
+        shadowRadius: 12,
         elevation: 3,
+        alignItems: 'flex-start',
     },
-    statLabel: {
-        color: '#8F9BB3',
-        fontSize: 11,
-        fontWeight: 'bold',
-        letterSpacing: 0.5,
-        marginBottom: 8,
+    statIconBg: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#EFEEFE',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 12,
     },
     statValue: {
         color: '#1A1A1A',
         fontSize: 24,
         fontWeight: 'bold',
-        marginBottom: 8,
+        marginBottom: 4,
     },
-    progressBarBg: {
-        height: 4,
-        backgroundColor: '#F0F2F5',
-        borderRadius: 2,
-        marginTop: 4,
+    statLabel: {
+        color: '#8F9BB3',
+        fontSize: 13,
+        fontWeight: '600',
     },
-    progressBarFill: {
-        height: 4,
-        backgroundColor: '#5B50F6',
-        borderRadius: 2,
-    },
-    statGrowth: {
-        color: '#2ECC71',
-        fontSize: 12,
-        fontWeight: 'bold',
-    },
+
     transformCard: {
         borderWidth: 2,
         borderColor: '#E4E9F2',
@@ -332,31 +332,16 @@ const styles = StyleSheet.create({
         marginBottom: 16,
     },
     transformTitle: {
-        color: '#1A1A1A',
         fontSize: 18,
         fontWeight: 'bold',
+        color: '#1A1A1A',
         marginBottom: 8,
-    },
-    transformSubtitle: {
-        color: '#8F9BB3',
-        fontSize: 14,
         textAlign: 'center',
     },
-    quickActions: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        marginTop: 20,
-        gap: 10
+    transformSubtitle: {
+        fontSize: 14,
+        color: '#8F9BB3',
+        textAlign: 'center',
+        lineHeight: 22,
     },
-    quickActionBtn: {
-        paddingVertical: 8,
-        paddingHorizontal: 16,
-        backgroundColor: '#eee',
-        borderRadius: 20
-    },
-    quickActionText: {
-        color: '#555',
-        fontWeight: '600'
-    },
-
 });

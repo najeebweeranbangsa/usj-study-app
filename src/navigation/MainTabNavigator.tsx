@@ -9,12 +9,7 @@ import { View, Text } from 'react-native';
 
 const Tab = createBottomTabNavigator();
 
-// Placeholder for Stats screen
-const StatsScreen = () => (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <Text>Stats Screen Coming Soon</Text>
-    </View>
-);
+import StatsScreen from '../screens/StatsScreen';
 
 export default function MainTabNavigator() {
     return (

@@ -7,12 +7,14 @@ import { supabase } from '../services/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface FileItem {
     name: string;
     id: string; // Using name as ID for storage
     created_at: string;
     metadata?: any;
+    isSummarized?: boolean;
 }
 
 export default function LibraryScreen() {
@@ -89,13 +91,21 @@ export default function LibraryScreen() {
             }
 
             if (data) {
-                const formattedFiles = data.map(file => ({
-                    name: file.name,
-                    id: file.id,
-                    created_at: file.created_at,
-                    metadata: file.metadata
-                }));
-                setFiles(formattedFiles);
+                // Check local storage for summary status
+                const filesWithStatus = await Promise.all(
+                    data.map(async (file) => {
+                        const summaryKey = `summary_${file.name}`;
+                        const summary = await AsyncStorage.getItem(summaryKey);
+                        return {
+                            name: file.name,
+                            id: file.id,
+                            created_at: file.created_at,
+                            metadata: file.metadata,
+                            isSummarized: !!summary
+                        };
+                    })
+                );
+                setFiles(filesWithStatus);
             }
         } catch (error) {
             console.error('Unexpected error:', error);
@@ -134,6 +144,9 @@ export default function LibraryScreen() {
                                 .remove([`${user.id}/${fileName}`]);
 
                             if (error) throw error;
+
+                            // Also remove cached summary
+                            await AsyncStorage.removeItem(`summary_${fileName}`);
 
                             // Remove from local state
                             setFiles(prev => prev.filter(f => f.name !== fileName));
@@ -188,15 +201,24 @@ export default function LibraryScreen() {
         return (
             <View style={styles.fileCard}>
                 <View style={styles.fileHeader}>
-                    <TouchableOpacity style={styles.fileInfo} onPress={() => handleOpen(item.name)}>
+                    {/* Changed from TouchableOpacity to View to disable click-to-open */}
+                    <View style={styles.fileInfo}>
                         <View style={styles.iconContainer}>
                             <Feather name="file-text" size={24} color="#5B50F6" />
                         </View>
                         <View style={styles.textContainer}>
                             <Text style={styles.fileName} numberOfLines={1}>{displayName}</Text>
-                            <Text style={styles.fileDate}>Uploaded: {date}</Text>
+                            <View style={styles.metaRow}>
+                                <Text style={styles.fileDate}>Uploaded: {date}</Text>
+                                {item.isSummarized && (
+                                    <View style={styles.summaryBadge}>
+                                        <Feather name="check-circle" size={10} color="#2ECC71" />
+                                        <Text style={styles.summaryBadgeText}>Summarized</Text>
+                                    </View>
+                                )}
+                            </View>
                         </View>
-                    </TouchableOpacity>
+                    </View>
 
                     <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.name)}>
                         <Feather name="trash-2" size={20} color="#FF3B30" />
@@ -206,6 +228,12 @@ export default function LibraryScreen() {
                 <View style={styles.divider} />
 
                 <View style={styles.actionRow}>
+                    {/* New Open Button */}
+                    <TouchableOpacity style={styles.actionBtn} onPress={() => handleOpen(item.name)}>
+                        <Feather name="eye" size={16} color="#5B50F6" />
+                        <Text style={styles.actionText}>Open</Text>
+                    </TouchableOpacity>
+
                     <TouchableOpacity style={styles.actionBtn} onPress={() => downloadAndNavigate(item, 'Summary')}>
                         <Feather name="align-left" size={16} color="#5B50F6" />
                         <Text style={styles.actionText}>Summary</Text>
@@ -218,7 +246,7 @@ export default function LibraryScreen() {
 
                     <TouchableOpacity style={styles.actionBtn} onPress={() => downloadAndNavigate(item, 'Flashcards')}>
                         <Feather name="layers" size={16} color="#5B50F6" />
-                        <Text style={styles.actionText}>Flashcards</Text>
+                        <Text style={styles.actionText}>Cards</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -331,4 +359,23 @@ const styles = StyleSheet.create({
     emptyText: { marginTop: 10, fontSize: 16, color: '#888', marginBottom: 20 },
     uploadBtn: { backgroundColor: '#5B50F6', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 },
     uploadBtnText: { color: '#FFF', fontWeight: 'bold' },
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    summaryBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#E8F5E9',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 8,
+        marginLeft: 8,
+    },
+    summaryBadgeText: {
+        fontSize: 10,
+        color: '#2ECC71',
+        fontWeight: 'bold',
+        marginLeft: 4,
+    },
 });

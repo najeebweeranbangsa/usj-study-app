@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Alert, StyleSheet, ActivityIndicator, Image } from 'react-native';
 import { supabase } from '../services/supabase';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Feather } from '@expo/vector-icons';
 
 export default function LoginScreen() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const navigation = useNavigation<NativeStackNavigationProp<any>>();
 
     async function signInWithEmail() {
@@ -23,6 +25,10 @@ export default function LoginScreen() {
 
     return (
         <View style={styles.container}>
+            <Image
+                source={require('../../assets/icon.png')}
+                style={styles.logo}
+            />
             <Text style={styles.title}>AI Study Companion</Text>
             <View style={styles.inputContainer}>
                 <TextInput
@@ -32,14 +38,19 @@ export default function LoginScreen() {
                     value={email}
                     autoCapitalize="none"
                 />
-                <TextInput
-                    style={styles.input}
-                    placeholder="Password"
-                    onChangeText={(text) => setPassword(text)}
-                    value={password}
-                    secureTextEntry={true}
-                    autoCapitalize="none"
-                />
+                <View style={styles.passwordContainer}>
+                    <TextInput
+                        style={styles.passwordInput}
+                        placeholder="Password"
+                        onChangeText={(text) => setPassword(text)}
+                        value={password}
+                        secureTextEntry={!showPassword}
+                        autoCapitalize="none"
+                    />
+                    <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
+                        <Feather name={showPassword ? "eye" : "eye-off"} size={20} color="gray" />
+                    </TouchableOpacity>
+                </View>
             </View>
             <View style={styles.buttonContainer}>
                 <TouchableOpacity style={styles.button} onPress={signInWithEmail} disabled={loading}>
@@ -60,6 +71,13 @@ const styles = StyleSheet.create({
         padding: 20,
         backgroundColor: '#f5f5f5',
     },
+    logo: {
+        width: 100,
+        height: 100,
+        marginBottom: 20,
+        borderRadius: 20,
+        alignSelf: 'center',
+    },
     title: {
         fontSize: 28,
         fontWeight: 'bold',
@@ -77,6 +95,22 @@ const styles = StyleSheet.create({
         marginBottom: 10,
         borderWidth: 1,
         borderColor: '#ddd',
+    },
+    passwordContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff',
+        borderRadius: 10,
+        marginBottom: 10,
+        borderWidth: 1,
+        borderColor: '#ddd',
+    },
+    passwordInput: {
+        flex: 1,
+        padding: 15,
+    },
+    eyeIcon: {
+        padding: 10,
     },
     buttonContainer: {
         alignItems: 'center',
