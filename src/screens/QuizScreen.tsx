@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Modal } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Modal, SafeAreaView } from 'react-native';
 import { aiService } from '../services/ai';
 import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -298,234 +298,247 @@ export default function QuizScreen() {
 
     if (extracting) {
         return (
-            <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color="#5B50F6" />
-                <Text style={styles.loadingText}>Extracting text from PDF...</Text>
-            </View>
+            <SafeAreaView style={styles.safeArea}>
+                <View style={styles.centerContainer}>
+                    <ActivityIndicator size="large" color="#5B50F6" />
+                    <Text style={styles.loadingText}>Extracting text from PDF...</Text>
+                </View>
+            </SafeAreaView>
         );
     }
 
     if (loading) {
         return (
-            <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color="#5B50F6" />
-                <Text style={styles.loadingText}>Generating intelligent quiz...</Text>
-            </View>
+            <SafeAreaView style={styles.safeArea}>
+                <View style={styles.centerContainer}>
+                    <ActivityIndicator size="large" color="#5B50F6" />
+                    <Text style={styles.loadingText}>Generating intelligent quiz...</Text>
+                </View>
+            </SafeAreaView>
         );
     }
 
     return (
-        <ScrollView contentContainerStyle={styles.container}>
-            <View style={styles.headerRow}>
-                <Text style={styles.title}>AI Quiz Creator</Text>
-                <TouchableOpacity onPress={() => setShowSettings(true)} style={styles.settingsBtn}>
-                    <Feather name="settings" size={24} color="#5B50F6" />
+        <SafeAreaView style={styles.safeArea}>
+            <View style={styles.header}>
+                <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+                    <Feather name="arrow-left" size={24} color="#1A1A1A" />
                 </TouchableOpacity>
+                <Text style={styles.headerTitle}>AI Quiz Creator</Text>
             </View>
 
-            {/* Settings Modal */}
-            <Modal visible={showSettings} animationType="slide" transparent>
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        <Text style={styles.modalTitle}>Quiz Settings</Text>
+            <ScrollView contentContainerStyle={styles.container}>
+                <View style={styles.headerRow}>
+                    <Text style={[styles.title, { marginBottom: 0 }]}>Practice Mode</Text>
+                    <TouchableOpacity onPress={() => setShowSettings(true)} style={styles.settingsBtn}>
+                        <Feather name="settings" size={22} color="#5B50F6" />
+                    </TouchableOpacity>
+                </View>
 
-                        <Text style={styles.label}>Quiz Type</Text>
-                        <View style={styles.optionRow}>
-                            <TouchableOpacity
-                                style={[styles.typeOption, config.type === 'mcq' && styles.typeOptionSelected]}
-                                onPress={() => setConfig({ ...config, type: 'mcq' })}
-                            >
-                                <Text style={[styles.typeText, config.type === 'mcq' && styles.typeTextSelected]}>Multiple Choice</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[styles.typeOption, config.type === 'essay' && styles.typeOptionSelected]}
-                                onPress={() => setConfig({ ...config, type: 'essay' })}
-                            >
-                                <Text style={[styles.typeText, config.type === 'essay' && styles.typeTextSelected]}>Essay / Short Answer</Text>
-                            </TouchableOpacity>
-                        </View>
+                {/* Settings Modal */}
+                <Modal visible={showSettings} animationType="slide" transparent>
+                    <View style={styles.modalOverlay}>
+                        <View style={styles.modalContent}>
+                            <Text style={styles.modalTitle}>Quiz Settings</Text>
 
-                        <Text style={styles.label}>Number of Questions: {config.count}</Text>
-                        <View style={styles.optionRow}>
-                            {[3, 5, 10, 15].map(num => (
+                            <Text style={styles.label}>Quiz Type</Text>
+                            <View style={styles.optionRow}>
                                 <TouchableOpacity
-                                    key={num}
-                                    style={[styles.countOption, config.count === num && styles.countOptionSelected]}
-                                    onPress={() => setConfig({ ...config, count: num })}
+                                    style={[styles.typeOption, config.type === 'mcq' && styles.typeOptionSelected]}
+                                    onPress={() => setConfig({ ...config, type: 'mcq' })}
                                 >
-                                    <Text style={[styles.countText, config.count === num && styles.countTextSelected]}>{num}</Text>
+                                    <Text style={[styles.typeText, config.type === 'mcq' && styles.typeTextSelected]}>Multiple Choice</Text>
                                 </TouchableOpacity>
-                            ))}
-                        </View>
+                                <TouchableOpacity
+                                    style={[styles.typeOption, config.type === 'essay' && styles.typeOptionSelected]}
+                                    onPress={() => setConfig({ ...config, type: 'essay' })}
+                                >
+                                    <Text style={[styles.typeText, config.type === 'essay' && styles.typeTextSelected]}>Essay / Short Answer</Text>
+                                </TouchableOpacity>
+                            </View>
 
-                        <TouchableOpacity style={styles.saveBtn} onPress={() => {
-                            setShowSettings(false);
-                            // If quiz exists, prompt to regenerate? Or just let user click generate
-                            if (quiz.length > 0) {
-                                Alert.alert(
-                                    'Update Quiz?',
-                                    'Do you want to regenerate the quiz with these new settings?',
-                                    [
-                                        { text: 'Cancel', style: 'cancel' },
-                                        {
-                                            text: 'Regenerate', onPress: () => {
-                                                if (fileName) handleExtractAndGenerate();
-                                                else handleManualGenerate();
+                            <Text style={styles.label}>Number of Questions: {config.count}</Text>
+                            <View style={styles.optionRow}>
+                                {[3, 5, 10, 15].map(num => (
+                                    <TouchableOpacity
+                                        key={num}
+                                        style={[styles.countOption, config.count === num && styles.countOptionSelected]}
+                                        onPress={() => setConfig({ ...config, count: num })}
+                                    >
+                                        <Text style={[styles.countText, config.count === num && styles.countTextSelected]}>{num}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+
+                            <TouchableOpacity style={styles.saveBtn} onPress={() => {
+                                setShowSettings(false);
+                                // If quiz exists, prompt to regenerate? Or just let user click generate
+                                if (quiz.length > 0) {
+                                    Alert.alert(
+                                        'Update Quiz?',
+                                        'Do you want to regenerate the quiz with these new settings?',
+                                        [
+                                            { text: 'Cancel', style: 'cancel' },
+                                            {
+                                                text: 'Regenerate', onPress: () => {
+                                                    if (fileName) handleExtractAndGenerate();
+                                                    else handleManualGenerate();
+                                                }
                                             }
-                                        }
-                                    ]
-                                );
-                            }
-                        }}>
-                            <Text style={styles.saveBtnText}>Save Settings</Text>
+                                        ]
+                                    );
+                                }
+                            }}>
+                                <Text style={styles.saveBtnText}>Save Settings</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </Modal>
+
+                {!fileUrl && !quiz.length && (
+                    <>
+                        <TextInput
+                            style={styles.input}
+                            placeholder="Paste notes content here..."
+                            multiline
+                            numberOfLines={6}
+                            value={inputText}
+                            onChangeText={setInputText}
+                        />
+                        <TouchableOpacity style={styles.button} onPress={handleManualGenerate}>
+                            <Text style={styles.buttonText}>Generate Quiz</Text>
+                        </TouchableOpacity>
+                    </>
+                )}
+
+                {fileUrl && !quiz.length && !loading && !extracting && (
+                    <View style={styles.centerContainer}>
+                        <Text style={styles.errorText}>Something went wrong loading the quiz.</Text>
+                        <TouchableOpacity style={styles.button} onPress={handleExtractAndGenerate}>
+                            <Text style={styles.buttonText}>Try Again</Text>
                         </TouchableOpacity>
                     </View>
-                </View>
-            </Modal>
+                )}
 
-            {!fileUrl && !quiz.length && (
-                <>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="Paste notes content here..."
-                        multiline
-                        numberOfLines={6}
-                        value={inputText}
-                        onChangeText={setInputText}
-                    />
-                    <TouchableOpacity style={styles.button} onPress={handleManualGenerate}>
-                        <Text style={styles.buttonText}>Generate Quiz</Text>
-                    </TouchableOpacity>
-                </>
-            )}
+                {quiz.length > 0 && (
+                    <View style={styles.quizContainer}>
+                        <Text style={styles.headerTitle}>AI Generated Quiz ({config.type === 'mcq' ? 'Multiple Choice' : 'Essay'})</Text>
 
-            {fileUrl && !quiz.length && !loading && !extracting && (
-                <View style={styles.centerContainer}>
-                    <Text style={styles.errorText}>Something went wrong loading the quiz.</Text>
-                    <TouchableOpacity style={styles.button} onPress={handleExtractAndGenerate}>
-                        <Text style={styles.buttonText}>Try Again</Text>
-                    </TouchableOpacity>
-                </View>
-            )}
+                        {submitted && config.type === 'mcq' && (
+                            <View style={styles.scoreCard}>
+                                <Text style={styles.scoreTitle}>Your Score</Text>
+                                <Text style={styles.scoreValue}>{score} / {quiz.length}</Text>
+                                <Text style={styles.scorePercent}>{Math.round((score / quiz.length) * 100)}%</Text>
 
-            {quiz.length > 0 && (
-                <View style={styles.quizContainer}>
-                    <Text style={styles.headerTitle}>AI Generated Quiz ({config.type === 'mcq' ? 'Multiple Choice' : 'Essay'})</Text>
-
-                    {submitted && config.type === 'mcq' && (
-                        <View style={styles.scoreCard}>
-                            <Text style={styles.scoreTitle}>Your Score</Text>
-                            <Text style={styles.scoreValue}>{score} / {quiz.length}</Text>
-                            <Text style={styles.scorePercent}>{Math.round((score / quiz.length) * 100)}%</Text>
-
-                            {weakTopics.length > 0 && (
-                                <TouchableOpacity
-                                    style={styles.focusBtn}
-                                    onPress={() => (navigation as any).navigate('MainTabs', { screen: 'StudyTab' })}
-                                >
-                                    <Feather name="zap" size={20} color="white" style={{ marginRight: 10 }} />
-                                    <Text style={styles.focusBtnText}>Focus on Weak Topics</Text>
-                                    <Feather name="arrow-right" size={20} color="white" style={{ marginLeft: 10 }} />
-                                </TouchableOpacity>
-                            )}
-                        </View>
-                    )}
-
-                    {quiz.map((q, qIndex) => (
-                        <View key={qIndex} style={styles.questionCard}>
-                            <Text style={styles.questionText}>{qIndex + 1}. {q.question}</Text>
-
-                            {config.type === 'mcq' && q.options && (
-                                <>
-                                    {q.options.map((opt: string, optIndex: number) => {
-                                        const isSelected = userAnswers[qIndex] === optIndex;
-                                        const isCorrect = q.correctAnswer === optIndex;
-                                        const isWrong = isSelected && !isCorrect;
-
-                                        let optionStyle = styles.optionButton;
-                                        let textStyle = styles.optionText;
-                                        let iconName: any = "circle";
-                                        let iconColor = "#ccc";
-
-                                        if (submitted) {
-                                            if (isCorrect) {
-                                                optionStyle = styles.optionCorrect;
-                                                textStyle = styles.optionTextCorrect;
-                                                iconName = "check-circle";
-                                                iconColor = "#2ECC71";
-                                            } else if (isWrong) {
-                                                optionStyle = styles.optionWrong;
-                                                textStyle = styles.optionTextWrong;
-                                                iconName = "x-circle";
-                                                iconColor = "#FF3B30";
-                                            }
-                                        } else {
-                                            if (isSelected) {
-                                                optionStyle = styles.optionSelected;
-                                                textStyle = styles.optionTextSelected;
-                                                iconName = "check-circle";
-                                                iconColor = "#5B50F6";
-                                            }
-                                        }
-
-                                        return (
-                                            <TouchableOpacity
-                                                key={optIndex}
-                                                style={[styles.baseOption, optionStyle]}
-                                                onPress={() => handleSelectOption(qIndex, optIndex)}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Feather name={iconName} size={20} color={iconColor} style={{ marginRight: 10 }} />
-                                                <Text style={textStyle}>{opt}</Text>
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </>
-                            )}
-
-                            {config.type === 'essay' && (
-                                <View>
-                                    <TextInput
-                                        style={styles.essayInput}
-                                        placeholder="Type your answer here (optional)..."
-                                        multiline
-                                    />
+                                {weakTopics.length > 0 && (
                                     <TouchableOpacity
-                                        style={styles.revealBtn}
-                                        onPress={() => toggleRevealAnswer(qIndex)}
+                                        style={styles.focusBtn}
+                                        onPress={() => (navigation as any).navigate('MainTabs', { screen: 'StudyTab' })}
                                     >
-                                        <Text style={styles.revealBtnText}>{revealedAnswers[qIndex] ? 'Hide Answer' : 'Show Answer'}</Text>
+                                        <Feather name="zap" size={20} color="white" style={{ marginRight: 10 }} />
+                                        <Text style={styles.focusBtnText}>Focus on Weak Topics</Text>
+                                        <Feather name="arrow-right" size={20} color="white" style={{ marginLeft: 10 }} />
                                     </TouchableOpacity>
-                                    {revealedAnswers[qIndex] && (
-                                        <View style={styles.answerBox}>
-                                            <Text style={styles.answerLabel}>Model Answer:</Text>
-                                            <Text style={styles.answerText}>{q.answer}</Text>
-                                        </View>
-                                    )}
-                                </View>
-                            )}
+                                )}
+                            </View>
+                        )}
 
-                        </View>
-                    ))}
+                        {quiz.map((q, qIndex) => (
+                            <View key={qIndex} style={styles.questionCard}>
+                                <Text style={styles.questionText}>{qIndex + 1}. {q.question}</Text>
 
-                    {!submitted ? (
-                        <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
-                            <Text style={styles.submitButtonText}>{config.type === 'mcq' ? 'Submit Answers' : 'Finish Review'}</Text>
-                        </TouchableOpacity>
-                    ) : (
-                        <TouchableOpacity style={styles.button} onPress={() => navigation.goBack()}>
-                            <Text style={styles.buttonText}>Done</Text>
-                        </TouchableOpacity>
-                    )}
-                </View>
-            )}
-        </ScrollView>
+                                {config.type === 'mcq' && q.options && (
+                                    <>
+                                        {q.options.map((opt: string, optIndex: number) => {
+                                            const isSelected = userAnswers[qIndex] === optIndex;
+                                            const isCorrect = q.correctAnswer === optIndex;
+                                            const isWrong = isSelected && !isCorrect;
+
+                                            let optionStyle = styles.optionButton;
+                                            let textStyle = styles.optionText;
+                                            let iconName: any = "circle";
+                                            let iconColor = "#ccc";
+
+                                            if (submitted) {
+                                                if (isCorrect) {
+                                                    optionStyle = styles.optionCorrect;
+                                                    textStyle = styles.optionTextCorrect;
+                                                    iconName = "check-circle";
+                                                    iconColor = "#2ECC71";
+                                                } else if (isWrong) {
+                                                    optionStyle = styles.optionWrong;
+                                                    textStyle = styles.optionTextWrong;
+                                                    iconName = "x-circle";
+                                                    iconColor = "#FF3B30";
+                                                }
+                                            } else {
+                                                if (isSelected) {
+                                                    optionStyle = styles.optionSelected;
+                                                    textStyle = styles.optionTextSelected;
+                                                    iconName = "check-circle";
+                                                    iconColor = "#5B50F6";
+                                                }
+                                            }
+
+                                            return (
+                                                <TouchableOpacity
+                                                    key={optIndex}
+                                                    style={[styles.baseOption, optionStyle]}
+                                                    onPress={() => handleSelectOption(qIndex, optIndex)}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Feather name={iconName} size={20} color={iconColor} style={{ marginRight: 10 }} />
+                                                    <Text style={textStyle}>{opt}</Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </>
+                                )}
+
+                                {config.type === 'essay' && (
+                                    <View>
+                                        <TextInput
+                                            style={styles.essayInput}
+                                            placeholder="Type your answer here (optional)..."
+                                            multiline
+                                        />
+                                        <TouchableOpacity
+                                            style={styles.revealBtn}
+                                            onPress={() => toggleRevealAnswer(qIndex)}
+                                        >
+                                            <Text style={styles.revealBtnText}>{revealedAnswers[qIndex] ? 'Hide Answer' : 'Show Answer'}</Text>
+                                        </TouchableOpacity>
+                                        {revealedAnswers[qIndex] && (
+                                            <View style={styles.answerBox}>
+                                                <Text style={styles.answerLabel}>Model Answer:</Text>
+                                                <Text style={styles.answerText}>{q.answer}</Text>
+                                            </View>
+                                        )}
+                                    </View>
+                                )}
+
+                            </View>
+                        ))}
+
+                        {!submitted ? (
+                            <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
+                                <Text style={styles.submitButtonText}>{config.type === 'mcq' ? 'Submit Answers' : 'Finish Review'}</Text>
+                            </TouchableOpacity>
+                        ) : (
+                            <TouchableOpacity style={styles.button} onPress={() => navigation.goBack()}>
+                                <Text style={styles.buttonText}>Done</Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                )}
+            </ScrollView>
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
     container: {
-        padding: 20,
+        padding: 24,
         backgroundColor: '#F8F9FE',
         flexGrow: 1,
     },
@@ -533,87 +546,124 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        padding: 20,
+        padding: 24,
     },
     loadingText: {
-        marginTop: 15,
+        marginTop: 16,
         fontSize: 16,
-        color: '#666',
+        color: '#8F9BB3',
+        fontWeight: '600',
     },
     title: {
-        fontSize: 24,
+        fontSize: 28,
         fontWeight: 'bold',
-        marginBottom: 20,
+        marginBottom: 24,
         textAlign: 'center',
         color: '#1A1A1A',
+        letterSpacing: -0.5,
+    },
+    safeArea: {
+        flex: 1,
+        backgroundColor: '#F8F9FE',
+    },
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 24,
+        paddingVertical: 16,
+    },
+    backButton: {
+        width: 42,
+        height: 42,
+        borderRadius: 14,
+        backgroundColor: '#FFFFFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.05,
+        shadowRadius: 10,
+        elevation: 2,
+        marginRight: 16,
     },
     headerTitle: {
-        fontSize: 20,
+        fontSize: 22,
         fontWeight: 'bold',
-        marginBottom: 20,
         color: '#1A1A1A',
+        letterSpacing: -0.5,
     },
     input: {
-        backgroundColor: '#fff',
-        borderRadius: 12,
-        padding: 15,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 24,
+        padding: 24,
         fontSize: 16,
-        minHeight: 150,
-        marginBottom: 20,
+        minHeight: 200,
+        marginBottom: 24,
         textAlignVertical: 'top',
+        color: '#1A1A1A',
         shadowColor: '#000',
-        shadowOpacity: 0.05,
-        shadowRadius: 5,
-        elevation: 2,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.03,
+        shadowRadius: 16,
+        elevation: 3,
+        borderWidth: 1,
+        borderColor: '#F0F3FF',
     },
     button: {
         backgroundColor: '#5B50F6',
-        padding: 16,
-        borderRadius: 12,
+        paddingVertical: 18,
+        borderRadius: 18,
         alignItems: 'center',
-        marginVertical: 10,
+        shadowColor: '#5B50F6',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.25,
+        shadowRadius: 12,
+        elevation: 8,
     },
     buttonText: {
         color: '#fff',
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: 'bold',
     },
     quizContainer: {
         paddingBottom: 40,
     },
     questionCard: {
-        backgroundColor: '#fff',
-        borderRadius: 16,
-        padding: 20,
-        marginBottom: 20,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 32,
+        padding: 28,
+        marginBottom: 24,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 5,
-        elevation: 2,
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.04,
+        shadowRadius: 20,
+        elevation: 6,
+        borderWidth: 1,
+        borderColor: '#F0F3FF',
     },
     questionText: {
         fontSize: 18,
-        fontWeight: '600',
-        marginBottom: 15,
-        color: '#333',
-        lineHeight: 26,
+        fontWeight: 'bold',
+        marginBottom: 20,
+        color: '#1A1A1A',
+        lineHeight: 28,
+        letterSpacing: -0.3,
     },
     baseOption: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 14,
-        borderRadius: 10,
-        marginBottom: 8,
+        padding: 16,
+        borderRadius: 16,
+        marginBottom: 12,
         borderWidth: 1,
         borderColor: 'transparent',
-        backgroundColor: '#F5F5F5',
     },
     optionButton: {
-        backgroundColor: '#F4F6F8',
+        backgroundColor: '#F8F9FE',
+        borderColor: '#E0E7FF',
     },
     optionSelected: {
-        backgroundColor: '#EFEEFE',
+        backgroundColor: '#F0EFFF',
         borderColor: '#5B50F6',
     },
     optionCorrect: {
@@ -626,13 +676,14 @@ const styles = StyleSheet.create({
     },
     optionText: {
         fontSize: 15,
-        color: '#444',
+        color: '#1A1A1A',
         flex: 1,
+        fontWeight: 'bold',
     },
     optionTextSelected: {
         fontSize: 15,
         color: '#5B50F6',
-        fontWeight: '600',
+        fontWeight: 'bold',
         flex: 1,
     },
     optionTextCorrect: {
@@ -644,19 +695,20 @@ const styles = StyleSheet.create({
     optionTextWrong: {
         fontSize: 15,
         color: '#FF3B30',
+        fontWeight: 'bold',
         flex: 1,
     },
     submitButton: {
-        backgroundColor: '#1A1A1A',
-        padding: 18,
-        borderRadius: 14,
+        backgroundColor: '#5B50F6',
+        paddingVertical: 18,
+        borderRadius: 18,
         alignItems: 'center',
         marginTop: 10,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-        elevation: 5,
+        shadowColor: '#5B50F6',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.3,
+        shadowRadius: 15,
+        elevation: 10,
     },
     submitButtonText: {
         color: '#FFF',
@@ -666,110 +718,140 @@ const styles = StyleSheet.create({
     },
     scoreCard: {
         backgroundColor: '#5B50F6',
-        borderRadius: 20,
-        padding: 20,
+        borderRadius: 32,
+        padding: 32,
         alignItems: 'center',
-        marginBottom: 20,
+        marginBottom: 24,
+        shadowColor: '#5B50F6',
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.3,
+        shadowRadius: 20,
+        elevation: 10,
     },
     scoreTitle: {
         color: 'rgba(255,255,255,0.8)',
-        fontSize: 14,
+        fontSize: 13,
         textTransform: 'uppercase',
         fontWeight: 'bold',
-        marginBottom: 5,
+        marginBottom: 8,
+        letterSpacing: 1,
     },
     scoreValue: {
         color: '#FFF',
-        fontSize: 36,
+        fontSize: 48,
         fontWeight: 'bold',
     },
     scorePercent: {
         color: '#FFF',
-        fontSize: 16,
-        marginTop: 5,
-        opacity: 0.9,
+        fontSize: 18,
+        marginTop: 8,
+        fontWeight: '600',
     },
     headerRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 20,
+        marginBottom: 24,
+        paddingHorizontal: 4,
     },
     settingsBtn: {
-        padding: 8,
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: '#F4F3FF',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: 'rgba(0,0,0,0.4)',
         justifyContent: 'center',
         alignItems: 'center',
     },
     modalContent: {
-        width: '85%',
-        backgroundColor: 'white',
-        borderRadius: 20,
-        padding: 25,
-        elevation: 10,
+        width: '88%',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 32,
+        padding: 32,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 20 },
+        shadowOpacity: 0.1,
+        shadowRadius: 30,
+        elevation: 15,
     },
     modalTitle: {
-        fontSize: 22,
+        fontSize: 24,
         fontWeight: 'bold',
-        marginBottom: 20,
+        marginBottom: 24,
         textAlign: 'center',
+        color: '#1A1A1A',
+        letterSpacing: -0.5,
     },
     label: {
         fontSize: 16,
-        fontWeight: '600',
-        marginBottom: 10,
-        color: '#333',
+        fontWeight: 'bold',
+        marginBottom: 12,
+        color: '#1A1A1A',
+        marginLeft: 4,
     },
     optionRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        marginBottom: 25,
+        marginBottom: 28,
         flexWrap: 'wrap',
     },
     typeOption: {
         width: '48%',
-        padding: 12,
-        borderRadius: 10,
-        backgroundColor: '#F0F2F5',
+        paddingVertical: 14,
+        borderRadius: 16,
+        backgroundColor: '#F8F9FE',
         alignItems: 'center',
-        marginBottom: 10,
+        marginBottom: 12,
+        borderWidth: 1,
+        borderColor: '#E0E7FF',
     },
     typeOptionSelected: {
         backgroundColor: '#5B50F6',
+        borderColor: '#5B50F6',
     },
     typeText: {
-        fontWeight: '600',
-        color: '#666',
-        textAlign: 'center',
+        fontWeight: 'bold',
+        color: '#8F9BB3',
+        fontSize: 14,
     },
     typeTextSelected: {
         color: 'white',
     },
     countOption: {
-        width: '22%',
-        padding: 10,
-        borderRadius: 10,
-        backgroundColor: '#F0F2F5',
+        width: '23%',
+        paddingVertical: 12,
+        borderRadius: 14,
+        backgroundColor: '#F8F9FE',
         alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#E0E7FF',
     },
     countOptionSelected: {
         backgroundColor: '#5B50F6',
+        borderColor: '#5B50F6',
     },
     countText: {
-        fontWeight: '600',
-        color: '#666',
+        fontWeight: 'bold',
+        color: '#8F9BB3',
     },
     countTextSelected: {
         color: 'white',
     },
     saveBtn: {
-        backgroundColor: '#1A1A1A',
-        padding: 15,
-        borderRadius: 12,
+        backgroundColor: '#5B50F6',
+        paddingVertical: 18,
+        borderRadius: 18,
         alignItems: 'center',
+        shadowColor: '#5B50F6',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.2,
+        shadowRadius: 12,
+        elevation: 8,
     },
     saveBtnText: {
         color: 'white',
@@ -777,131 +859,144 @@ const styles = StyleSheet.create({
         fontSize: 16,
     },
     essayInput: {
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        borderRadius: 10,
-        padding: 15,
-        minHeight: 100,
+        backgroundColor: '#F8F9FE',
+        borderRadius: 16,
+        padding: 18,
+        minHeight: 120,
         textAlignVertical: 'top',
-        marginBottom: 10,
-        backgroundColor: '#FAFAFA',
+        marginBottom: 12,
+        color: '#1A1A1A',
+        fontSize: 15,
+        borderWidth: 1,
+        borderColor: '#E0E7FF',
     },
     revealBtn: {
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        backgroundColor: '#F0EFFF',
+        borderRadius: 12,
         alignSelf: 'flex-start',
-        paddingVertical: 8,
-        paddingHorizontal: 15,
-        backgroundColor: '#F0F0FF',
-        borderRadius: 8,
     },
     revealBtnText: {
         color: '#5B50F6',
-        fontWeight: '600',
+        fontWeight: 'bold',
+        fontSize: 13,
     },
     answerBox: {
-        marginTop: 15,
-        padding: 15,
-        backgroundColor: '#E8F5E9',
-        borderRadius: 10,
-        borderLeftWidth: 4,
-        borderLeftColor: '#2ECC71',
+        marginTop: 16,
+        padding: 20,
+        backgroundColor: '#F0FFF4',
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: '#C6F6D5',
     },
     answerLabel: {
         fontWeight: 'bold',
-        color: '#2E7D32',
-        marginBottom: 5,
+        color: '#2ECC71',
+        marginBottom: 8,
+        fontSize: 14,
+        textTransform: 'uppercase',
     },
     answerText: {
-        color: '#333',
-        lineHeight: 22,
+        color: '#1A1A1A',
+        lineHeight: 24,
+        fontSize: 15,
     },
     errorText: {
         fontSize: 16,
         color: '#FF3B30',
-        marginBottom: 20,
-        textAlign: 'center'
+        marginBottom: 24,
+        textAlign: 'center',
+        fontWeight: 'bold',
     },
     weakTopicsContainer: {
-        marginTop: 20,
+        marginTop: 24,
         width: '100%',
-        backgroundColor: 'rgba(255,255,255,0.2)',
-        padding: 15,
-        borderRadius: 12,
+        backgroundColor: 'rgba(255,255,255,0.15)',
+        padding: 24,
+        borderRadius: 24,
     },
     weakTopicsTitle: {
         color: 'white',
         fontWeight: 'bold',
-        marginBottom: 10,
+        marginBottom: 16,
         fontSize: 14,
         textTransform: 'uppercase',
+        letterSpacing: 1,
     },
     tagsRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        marginBottom: 15,
+        marginBottom: 20,
     },
     topicTag: {
-        backgroundColor: 'rgba(0,0,0,0.3)',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        paddingHorizontal: 14,
+        paddingVertical: 8,
         borderRadius: 20,
-        marginRight: 8,
-        marginBottom: 8,
+        marginRight: 10,
+        marginBottom: 10,
     },
     topicText: {
         color: 'white',
-        fontSize: 12,
-        fontWeight: '600',
+        fontSize: 13,
+        fontWeight: 'bold',
     },
     studyGuideBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'rgba(255,255,255,0.3)',
-        padding: 10,
-        borderRadius: 8,
+        backgroundColor: '#FFFFFF',
+        paddingVertical: 14,
+        borderRadius: 14,
+        shadowColor: '#000',
+        shadowOpacity: 0.1,
+        shadowRadius: 10,
+        elevation: 2,
     },
     studyGuideBtnText: {
-        color: 'white',
+        color: '#5B50F6',
         fontWeight: 'bold',
-        fontSize: 14,
+        fontSize: 15,
     },
     guideCard: {
-        backgroundColor: '#fff',
-        borderRadius: 16,
-        padding: 20,
-        marginBottom: 20,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 32,
+        padding: 28,
+        marginBottom: 24,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 5,
-        elevation: 2,
-        borderLeftWidth: 5,
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.04,
+        shadowRadius: 20,
+        elevation: 6,
+        borderLeftWidth: 8,
         borderLeftColor: '#5B50F6',
     },
     guideTitle: {
-        fontSize: 18,
+        fontSize: 20,
         fontWeight: 'bold',
-        marginBottom: 15,
+        marginBottom: 16,
         color: '#1A1A1A',
+        letterSpacing: -0.5,
     },
     guideText: {
         fontSize: 15,
-        lineHeight: 24,
-        color: '#333',
+        lineHeight: 28,
+        color: '#1A1A1A',
     },
     focusBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#5856D6',
-        padding: 12,
-        borderRadius: 12,
-        marginTop: 15,
-        shadowColor: '#5856D6',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 5,
-        elevation: 5,
+        backgroundColor: '#5B50F6',
+        paddingVertical: 16,
+        borderRadius: 18,
+        marginTop: 20,
+        shadowColor: '#5B50F6',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.25,
+        shadowRadius: 12,
+        elevation: 8,
     },
     focusBtnText: {
         color: 'white',

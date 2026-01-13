@@ -40,6 +40,10 @@ export default function SettingsScreen() {
     const [passwordModalVisible, setPasswordModalVisible] = useState(false);
     const [newPassword, setNewPassword] = useState('');
 
+    // Email Change Modal
+    const [emailModalVisible, setEmailModalVisible] = useState(false);
+    const [newEmail, setNewEmail] = useState(user?.email || '');
+
     // Preferences
     const [studyReminders, setStudyReminders] = useState(false);
     const [pushNotifications, setPushNotifications] = useState(true);
@@ -193,6 +197,30 @@ export default function SettingsScreen() {
         setLoading(false);
     }
 
+    async function handleChangeEmail() {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(newEmail)) {
+            Alert.alert('Invalid Email', 'Please enter a valid email address.');
+            return;
+        }
+
+        if (newEmail === user?.email) {
+            setEmailModalVisible(false);
+            return;
+        }
+
+        setLoading(true);
+        const { error } = await supabase.auth.updateUser({ email: newEmail });
+
+        if (error) {
+            Alert.alert('Error', error.message);
+        } else {
+            Alert.alert('Check your inbox', 'Please check both your old and new email for confirmation links to complete the change.');
+            setEmailModalVisible(false);
+        }
+        setLoading(false);
+    }
+
     async function handleChangePassword() {
         if (newPassword.length < 6) {
             Alert.alert('Error', 'Password must be at least 6 characters.');
@@ -221,7 +249,7 @@ export default function SettingsScreen() {
                 <TouchableOpacity onPress={() => navigation.goBack()}>
                     <Feather name="arrow-left" size={24} color="#333" />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>StudyBuddy</Text>
+                <Text style={styles.headerTitle}>AI Study Buddy</Text>
                 <View style={{ width: 24 }} />
             </View>
 
@@ -302,6 +330,16 @@ export default function SettingsScreen() {
                 {/* Account Section */}
                 <Text style={styles.sectionHeader}>ACCOUNT</Text>
                 <View style={styles.card}>
+                    <TouchableOpacity style={styles.actionRow} onPress={() => {
+                        setNewEmail(user?.email || '');
+                        setEmailModalVisible(true);
+                    }}>
+                        <Text style={styles.actionText}>Change Email</Text>
+                        <Feather name="chevron-right" size={20} color="#ccc" />
+                    </TouchableOpacity>
+
+                    <View style={styles.divider} />
+
                     <TouchableOpacity style={styles.actionRow} onPress={() => setPasswordModalVisible(true)}>
                         <Text style={styles.actionText}>Change Password</Text>
                         <Feather name="chevron-right" size={20} color="#ccc" />
@@ -359,6 +397,36 @@ export default function SettingsScreen() {
                 </View>
             </Modal>
 
+            {/* Change Email Modal */}
+            <Modal
+                animationType="slide"
+                transparent={true}
+                visible={emailModalVisible}
+                onRequestClose={() => setEmailModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        <Text style={styles.modalTitle}>Change Email</Text>
+                        <TextInput
+                            style={styles.modalInput}
+                            placeholder="New Email"
+                            autoCapitalize="none"
+                            keyboardType="email-address"
+                            value={newEmail}
+                            onChangeText={setNewEmail}
+                        />
+                        <View style={styles.modalButtons}>
+                            <TouchableOpacity style={styles.modalBtnCancel} onPress={() => setEmailModalVisible(false)}>
+                                <Text style={styles.modalBtnTextCancel}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.modalBtnSave} onPress={handleChangeEmail} disabled={loading}>
+                                {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.modalBtnTextSave}>Update</Text>}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+
             {/* Change Password Modal */}
             <Modal
                 animationType="slide"
@@ -380,8 +448,8 @@ export default function SettingsScreen() {
                             <TouchableOpacity style={styles.modalBtnCancel} onPress={() => setPasswordModalVisible(false)}>
                                 <Text style={styles.modalBtnTextCancel}>Cancel</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.modalBtnSave} onPress={handleChangePassword}>
-                                <Text style={styles.modalBtnTextSave}>Update</Text>
+                            <TouchableOpacity style={styles.modalBtnSave} onPress={handleChangePassword} disabled={loading}>
+                                {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.modalBtnTextSave}>Update</Text>}
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -393,38 +461,114 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F8F9FE' },
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10 },
-    headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-    scrollContent: { padding: 20 },
-    pageTitle: { fontSize: 28, fontWeight: 'bold', color: '#1A1A1A', marginBottom: 5 },
-    pageSubtitle: { fontSize: 14, color: '#8F9BB3', marginBottom: 20 },
-    card: { backgroundColor: '#FFF', borderRadius: 20, padding: 20, marginBottom: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2 },
-    avatarContainer: { alignSelf: 'center', marginBottom: 15, position: 'relative' },
-    avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#E0E0E0', justifyContent: 'center', alignItems: 'center' },
-    avatarText: { fontSize: 32, fontWeight: 'bold', color: '#888' },
-    avatarImage: { width: 80, height: 80, borderRadius: 40 },
-    editBadge: { position: 'absolute', bottom: 0, right: 0, backgroundColor: '#5B50F6', width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#FFF' },
-    userName: { fontSize: 20, fontWeight: 'bold', color: '#1A1A1A', textAlign: 'center', marginBottom: 5 },
-    userEmail: { fontSize: 14, color: '#8F9BB3', textAlign: 'center', marginBottom: 15 },
-    editProfileBtn: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
-    editProfileText: { color: '#5B50F6', fontWeight: 'bold', fontSize: 14, letterSpacing: 0.5 },
-    sectionHeader: { fontSize: 12, fontWeight: 'bold', color: '#8F9BB3', marginBottom: 10, letterSpacing: 1, marginLeft: 10 },
-    preferenceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 },
-    prefTitle: { fontSize: 16, fontWeight: 'bold', color: '#1A1A1A', marginBottom: 2 },
-    prefSubtitle: { fontSize: 12, color: '#8F9BB3' },
-    divider: { height: 1, backgroundColor: '#F0F2F5', marginVertical: 5 },
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 24,
+        paddingVertical: 16,
+    },
+    headerTitle: {
+        fontSize: 22,
+        fontWeight: 'bold',
+        color: '#1A1A1A',
+        letterSpacing: -0.5,
+    },
+    scrollContent: { padding: 24, paddingBottom: 40 },
+    pageTitle: { fontSize: 32, fontWeight: 'bold', color: '#1A1A1A', marginBottom: 8, letterSpacing: -0.5 },
+    pageSubtitle: { fontSize: 15, color: '#8F9BB3', marginBottom: 28, fontWeight: '500' },
+    card: {
+        backgroundColor: '#FFF',
+        borderRadius: 32,
+        padding: 24,
+        marginBottom: 24,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.04,
+        shadowRadius: 20,
+        elevation: 4,
+        borderWidth: 1,
+        borderColor: '#F0F3FF',
+    },
+    avatarContainer: { alignSelf: 'center', marginBottom: 16, position: 'relative' },
+    avatar: {
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        backgroundColor: '#F4F3FF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 4,
+        borderColor: '#FFF',
+    },
+    avatarText: { fontSize: 36, fontWeight: 'bold', color: '#5B50F6' },
+    avatarImage: { width: 100, height: 100, borderRadius: 50, borderWidth: 4, borderColor: '#FFF' },
+    editBadge: { position: 'absolute', bottom: 4, right: 4, backgroundColor: '#5B50F6', width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: '#FFF', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
+    userName: { fontSize: 22, fontWeight: 'bold', color: '#1A1A1A', textAlign: 'center', marginBottom: 4 },
+    userEmail: { fontSize: 14, color: '#8F9BB3', textAlign: 'center', marginBottom: 20, fontWeight: '500' },
+    editProfileBtn: {
+        alignSelf: 'center',
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        backgroundColor: '#F4F3FF',
+        borderRadius: 14,
+    },
+    editProfileText: { color: '#5B50F6', fontWeight: 'bold', fontSize: 14, letterSpacing: 0.2 },
+    sectionHeader: { fontSize: 13, fontWeight: 'bold', color: '#8F9BB3', marginBottom: 12, letterSpacing: 1, marginLeft: 8, textTransform: 'uppercase' },
+    preferenceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 },
+    prefTitle: { fontSize: 16, fontWeight: 'bold', color: '#1A1A1A', marginBottom: 4 },
+    prefSubtitle: { fontSize: 13, color: '#8F9BB3', fontWeight: '500' },
+    divider: { height: 1, backgroundColor: '#F8F9FE', marginVertical: 12 },
     actionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 },
-    actionText: { fontSize: 16, color: '#1A1A1A', fontWeight: '500' },
-    signOutBtn: { marginTop: 10, alignSelf: 'center', padding: 15 },
-    signOutText: { color: '#FF3B30', fontWeight: 'bold', fontSize: 16 },
-    modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
-    modalContent: { width: '80%', backgroundColor: '#FFF', borderRadius: 20, padding: 20, alignItems: 'center' },
-    modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 20 },
-    modalInput: { width: '100%', borderWidth: 1, borderColor: '#DDD', borderRadius: 10, padding: 15, marginBottom: 20 },
+    actionText: { fontSize: 16, color: '#1A1A1A', fontWeight: 'bold' },
+    signOutBtn: { marginTop: 12, alignSelf: 'center', padding: 16 },
+    signOutText: { color: '#FF3B30', fontWeight: 'bold', fontSize: 16, letterSpacing: 0.5 },
+    modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.4)' },
+    modalContent: {
+        width: '88%',
+        backgroundColor: '#FFF',
+        borderRadius: 32,
+        padding: 32,
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 20 },
+        shadowOpacity: 0.1,
+        shadowRadius: 30,
+        elevation: 10,
+    },
+    modalTitle: { fontSize: 24, fontWeight: 'bold', color: '#1A1A1A', marginBottom: 24, letterSpacing: -0.5 },
+    modalInput: {
+        width: '100%',
+        backgroundColor: '#F8F9FE',
+        borderRadius: 16,
+        padding: 16,
+        marginBottom: 24,
+        color: '#1A1A1A',
+        fontSize: 16,
+        borderWidth: 1,
+        borderColor: '#E0E7FF',
+    },
     modalButtons: { flexDirection: 'row', justifyContent: 'space-between', width: '100%' },
-    modalBtnCancel: { flex: 1, padding: 15, alignItems: 'center', marginRight: 10, backgroundColor: '#F0F2F5', borderRadius: 10 },
-    modalBtnSave: { flex: 1, padding: 15, alignItems: 'center', backgroundColor: '#5B50F6', borderRadius: 10 },
-    modalBtnTextCancel: { color: '#888', fontWeight: 'bold' },
-    modalBtnTextSave: { color: '#FFF', fontWeight: 'bold' },
-    label: { alignSelf: 'flex-start', marginBottom: 5, color: '#666', fontWeight: '600', marginLeft: 5 }
+    modalBtnCancel: {
+        flex: 1,
+        paddingVertical: 16,
+        alignItems: 'center',
+        marginRight: 12,
+        backgroundColor: '#F8F9FE',
+        borderRadius: 16
+    },
+    modalBtnSave: {
+        flex: 1,
+        paddingVertical: 16,
+        alignItems: 'center',
+        backgroundColor: '#5B50F6',
+        borderRadius: 16,
+        shadowColor: '#5B50F6',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    modalBtnTextCancel: { color: '#8F9BB3', fontWeight: 'bold', fontSize: 16 },
+    modalBtnTextSave: { color: '#FFF', fontWeight: 'bold', fontSize: 16 },
+    label: { alignSelf: 'flex-start', marginBottom: 8, color: '#1A1A1A', fontWeight: 'bold', fontSize: 14, marginLeft: 4 }
 });

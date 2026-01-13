@@ -17,9 +17,13 @@ const MODELS = [
     'qwen/qwen-2-vl-72b-instruct',
 ];
 
-const callOpenRouter = async (messages: any[], modelOverride?: string) => {
+const callOpenRouter = async (messages: any[], modelOverride?: string | string[]) => {
     // Try each model in sequence
-    const modelsToTry = modelOverride ? [modelOverride] : MODELS;
+    const modelsToTry = Array.isArray(modelOverride)
+        ? modelOverride
+        : modelOverride
+            ? [modelOverride]
+            : MODELS;
 
     for (const model of modelsToTry) {
         try {
@@ -110,8 +114,8 @@ export const aiService = {
 
     async generateStudyGuide(topics: string[], contextText: string): Promise<string> {
         const messages = [
-            { role: 'system', content: 'You are a helpful tutor. Create a concise study guide.' },
-            { role: 'user', content: `The student is struggling with the following topics: ${topics.join(', ')}. \n\nBased on the content below, provide a focused explanation and key points for these specific topics to help them understand better.\n\nContext:\n${contextText.slice(0, 3000)}...` }
+            { role: 'system', content: 'You are a helpful tutor. Create a highly structured weekly study plan.' },
+            { role: 'user', content: `The student is struggling with the following topics: ${topics.join(', ')}. \n\nDirectly address the student and say: "You should focus and study on these areas you are weak". \n\nThen, based on the content below, provide a structured weekly study plan (Day 1 to Day 7) specifically focusing on these weak areas to help them improve.\n\nContext:\n${contextText.slice(0, 3000)}...` }
         ];
         return await callOpenRouter(messages);
     },
@@ -146,7 +150,13 @@ export const aiService = {
             }
         ];
 
-        return await callOpenRouter(messages, 'google/gemini-2.0-flash-001');
+        const VISION_MODELS = [
+            'google/gemini-2.0-flash-001',
+            'meta-llama/llama-3.2-11b-vision-instruct',
+            'qwen/qwen-2-vl-72b-instruct',
+        ];
+
+        return await callOpenRouter(messages, VISION_MODELS);
     },
 
     async summarizeWithOllama(text: string, onProgress?: (chunk: string) => void): Promise<string> {

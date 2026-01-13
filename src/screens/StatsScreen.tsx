@@ -36,10 +36,26 @@ export default function StatsScreen() {
                 const parsedScores: QuizScore[] = JSON.parse(data);
                 // Sort by date (newest first)
                 parsedScores.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-                setScores(parsedScores);
+
+                // Deduplicate by cleaned filename (keep only the latest)
+                const uniqueScores: QuizScore[] = [];
+                const seenFiles = new Set<string>();
+
+                for (const score of parsedScores) {
+                    const cleanedName = score.fileName.replace(/^\d+_/, '');
+                    if (!seenFiles.has(cleanedName)) {
+                        seenFiles.add(cleanedName);
+                        uniqueScores.push({
+                            ...score,
+                            fileName: cleanedName
+                        });
+                    }
+                }
+
+                setScores(uniqueScores);
 
                 if (parsedScores.length > 0) {
-                    const totalQuizzes = parsedScores.length;
+                    const totalQuizzes = parsedScores.length; // Use raw count for total quizzes stat
                     const totalPercent = parsedScores.reduce((acc, curr) => acc + (curr.score / curr.total) * 100, 0);
                     const averageScore = Math.round(totalPercent / totalQuizzes);
                     const bestScore = Math.round(Math.max(...parsedScores.map(s => (s.score / s.total) * 100)));
@@ -139,100 +155,112 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        paddingVertical: 15,
-        backgroundColor: '#fff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#F0F0F0',
+        paddingHorizontal: 24,
+        paddingVertical: 16,
     },
     backButton: {
-        padding: 4,
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#FFFFFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.05,
+        shadowRadius: 10,
+        elevation: 2,
+        marginRight: 16,
     },
     headerTitle: {
-        fontSize: 18,
+        fontSize: 28,
         fontWeight: 'bold',
         color: '#1A1A1A',
+        letterSpacing: -0.5,
     },
     scrollContent: {
         padding: 20,
+        paddingBottom: 40,
     },
     statsRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        marginBottom: 16,
+        marginBottom: 20,
     },
     statCard: {
         backgroundColor: '#fff',
-        borderRadius: 20,
-        padding: 20,
+        borderRadius: 28,
+        padding: 24,
         width: '48%',
         alignItems: 'center',
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 2,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.04,
+        shadowRadius: 16,
+        elevation: 4,
     },
     fullWidthCard: {
         backgroundColor: '#fff',
-        borderRadius: 20,
-        padding: 20,
-        marginBottom: 30,
+        borderRadius: 28,
+        padding: 24,
+        marginBottom: 32,
         flexDirection: 'row',
         alignItems: 'center',
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 2,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.04,
+        shadowRadius: 16,
+        elevation: 4,
     },
     iconBg: {
-        width: 48,
-        height: 48,
+        width: 52,
+        height: 52,
         borderRadius: 16,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 12,
+        marginBottom: 16,
     },
     bestScoreText: {
-        marginLeft: 16,
+        marginLeft: 20,
     },
     statValue: {
-        fontSize: 24,
+        fontSize: 28,
         fontWeight: 'bold',
         color: '#1A1A1A',
         marginBottom: 4,
     },
     statLabel: {
-        fontSize: 14,
+        fontSize: 13,
         color: '#8F9BB3',
-        fontWeight: '600',
+        fontWeight: '700',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
     },
     sectionTitle: {
-        fontSize: 18,
+        fontSize: 20,
         fontWeight: 'bold',
         color: '#1A1A1A',
         marginBottom: 16,
+        marginLeft: 4,
     },
     historyCard: {
         backgroundColor: '#fff',
-        borderRadius: 16,
-        padding: 16,
-        marginBottom: 12,
+        borderRadius: 24,
+        padding: 18,
+        marginBottom: 14,
         flexDirection: 'row',
         alignItems: 'center',
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 1,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.03,
+        shadowRadius: 12,
+        elevation: 3,
     },
     historyIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
-        backgroundColor: '#EFEEFE',
+        width: 48,
+        height: 48,
+        borderRadius: 14,
+        backgroundColor: '#F4F3FF',
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 16,
@@ -241,31 +269,36 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     historyFile: {
-        fontSize: 15,
-        fontWeight: '600',
+        fontSize: 16,
+        fontWeight: 'bold',
         color: '#1A1A1A',
         marginBottom: 4,
     },
     historyDate: {
         fontSize: 12,
-        color: '#888',
+        color: '#8F9BB3',
+        fontWeight: '500',
     },
     historyScore: {
         paddingHorizontal: 12,
-        paddingVertical: 6,
+        paddingVertical: 8,
         borderRadius: 12,
         backgroundColor: '#F8F9FE',
+        minWidth: 50,
+        alignItems: 'center',
     },
     scoreText: {
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: 'bold',
     },
     emptyState: {
-        padding: 40,
+        padding: 60,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     emptyText: {
-        color: '#888',
+        color: '#8F9BB3',
         fontSize: 16,
+        fontWeight: '600',
     },
 });

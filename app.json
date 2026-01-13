@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "ai-study-companion",
-    "slug": "ai-study-companion",
+    "name": "AI Study Buddy",
+    "slug": "ai-study-buddy",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

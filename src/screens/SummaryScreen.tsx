@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Linking } from 'react-native';
 import { aiService } from '../services/ai';
+import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNavigation } from '@react-navigation/native';
 
 import { useRoute, RouteProp } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -14,6 +16,7 @@ type ParamList = {
 };
 
 export default function SummaryScreen() {
+    const navigation = useNavigation();
     const route = useRoute<RouteProp<ParamList, 'Summary'>>();
     const { fileUrl, fileName } = route.params || {};
 
@@ -25,8 +28,11 @@ export default function SummaryScreen() {
 
     // Initial check - load saved summary if exists
     useEffect(() => {
-        const loadSavedSummary = async () => {
-            if (fileName) {
+        if (fileName) {
+            const cleanName = fileName.replace(/^\d+_/, '');
+            navigation.setOptions({ title: `${cleanName} Summary` });
+
+            const loadSavedSummary = async () => {
                 try {
                     const saved = await AsyncStorage.getItem(`summary_${fileName}`);
                     if (saved) {
@@ -35,10 +41,10 @@ export default function SummaryScreen() {
                 } catch (error) {
                     console.log('Error loading saved summary:', error);
                 }
-            }
-        };
-        loadSavedSummary();
-    }, [fileName]);
+            };
+            loadSavedSummary();
+        }
+    }, [fileName, navigation]);
 
     const handleGenerateSummary = async () => {
         setLoading(true);
@@ -123,11 +129,10 @@ export default function SummaryScreen() {
 
     return (
         <ScrollView contentContainerStyle={styles.container}>
-            <Text style={styles.title}>AI Tool</Text>
 
             {fileName && (
                 <View style={styles.fileBadge}>
-                    <Text style={styles.fileBadgeText}>File: {fileName}</Text>
+                    <Text style={styles.fileBadgeText}>File: {fileName.replace(/^\d+_/, '')}</Text>
                 </View>
             )}
 
@@ -142,11 +147,31 @@ export default function SummaryScreen() {
                 />
             )}
 
-            <TouchableOpacity style={styles.button} onPress={handleGenerateSummary} disabled={loading || ollamaLoading}>
-                {loading || ollamaLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>
-                    {fileUrl ? (ollamaSummary ? 'Refresh Summary' : 'Extract & Summarize PDF') : 'Summarize Text'}
-                </Text>}
-            </TouchableOpacity>
+            <View style={styles.buttonRow}>
+                {fileUrl && (
+                    <TouchableOpacity
+                        style={[styles.button, styles.viewBtn]}
+                        onPress={() => Linking.openURL(fileUrl)}
+                    >
+                        <Feather name="eye" size={20} color="#5B50F6" />
+                        <Text style={styles.viewBtnText}>View</Text>
+                    </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                    style={[styles.button, fileUrl ? { flex: 2 } : { width: '100%' }]}
+                    onPress={handleGenerateSummary}
+                    disabled={loading || ollamaLoading}
+                >
+                    {loading || ollamaLoading ? (
+                        <ActivityIndicator color="#fff" />
+                    ) : (
+                        <Text style={styles.buttonText}>
+                            {fileUrl ? (ollamaSummary ? 'Refresh' : 'Summarize') : 'Summarize Text'}
+                        </Text>
+                    )}
+                </TouchableOpacity>
+            </View>
 
             {/* Only show extracted text if NOT a file URL (manual mode) */}
             {(summary && !fileUrl) ? (
@@ -161,7 +186,7 @@ export default function SummaryScreen() {
             {ollamaSummary ? (
                 <View style={[styles.resultContainer, { backgroundColor: '#E8F5E9', borderColor: '#4CAF50', borderWidth: 1 }]}>
                     <Text style={[styles.resultTitle, { color: '#2E7D32' }]}>
-                        {fileUrl ? 'Summary of PDF' : '✨ AI Summary (Local Gemma 3):'}
+                        {fileUrl ? `${fileName.replace(/^\d+_/, '')} Summary` : '✨ AI Summary (Local Gemma 3):'}
                     </Text>
                     <Text style={styles.resultText}>{ollamaSummary}</Text>
                 </View>
@@ -172,62 +197,104 @@ export default function SummaryScreen() {
 
 const styles = StyleSheet.create({
     container: {
-        padding: 20,
-        backgroundColor: '#fff',
+        padding: 24,
+        backgroundColor: '#F8F9FE',
         flexGrow: 1,
     },
-    title: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        marginBottom: 20,
-        textAlign: 'center',
-    },
     input: {
-        borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 8,
-        padding: 15,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 20,
+        padding: 20,
         fontSize: 16,
-        minHeight: 150,
-        marginBottom: 20,
+        minHeight: 180,
+        marginBottom: 24,
         textAlignVertical: 'top',
+        color: '#1A1A1A',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.03,
+        shadowRadius: 10,
+        elevation: 2,
+        borderWidth: 1,
+        borderColor: '#F0F3FF',
     },
     button: {
-        backgroundColor: '#007AFF',
-        padding: 15,
-        borderRadius: 10,
+        backgroundColor: '#5B50F6',
+        paddingVertical: 18,
+        borderRadius: 18,
         alignItems: 'center',
+        shadowColor: '#5B50F6',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.3,
+        shadowRadius: 12,
+        elevation: 8,
     },
     buttonText: {
         color: '#fff',
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: 'bold',
     },
     resultContainer: {
-        marginTop: 30,
-        padding: 15,
-        backgroundColor: '#f9f9f9',
-        borderRadius: 8,
+        marginTop: 32,
+        padding: 28,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 32,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.05,
+        shadowRadius: 20,
+        elevation: 6,
+        borderWidth: 1,
+        borderColor: '#F0F3FF',
     },
     resultTitle: {
-        fontSize: 18,
+        fontSize: 20,
         fontWeight: 'bold',
-        marginBottom: 10,
+        marginBottom: 16,
+        textAlign: 'center',
+        color: '#1A1A1A',
+        letterSpacing: -0.5,
     },
     resultText: {
         fontSize: 16,
-        lineHeight: 24,
-        color: '#333',
+        lineHeight: 28,
+        color: '#1A1A1A',
     },
     fileBadge: {
-        backgroundColor: '#F0F2F5',
-        padding: 10,
-        borderRadius: 8,
-        marginBottom: 20,
+        backgroundColor: '#F4F3FF',
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderRadius: 12,
+        marginBottom: 24,
         alignSelf: 'flex-start',
+        borderWidth: 1,
+        borderColor: '#E0E7FF',
     },
     fileBadgeText: {
         color: '#5B50F6',
-        fontWeight: '600',
+        fontWeight: 'bold',
+        fontSize: 13,
+    },
+    buttonRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 24,
+    },
+    viewBtn: {
+        backgroundColor: '#F4F3FF',
+        flex: 1,
+        marginRight: 12,
+        flexDirection: 'row',
+        shadowColor: 'transparent',
+        elevation: 0,
+        borderWidth: 1,
+        borderColor: '#E0E7FF',
+    },
+    viewBtnText: {
+        color: '#5B50F6',
+        fontWeight: 'bold',
+        marginLeft: 8,
+        fontSize: 16,
     },
 });

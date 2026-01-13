@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, RefreshControl, Linking, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, RefreshControl, Linking, ActivityIndicator, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
@@ -193,15 +193,28 @@ export default function LibraryScreen() {
         }
     };
 
+    const [searchQuery, setSearchQuery] = useState('');
+
+    const filteredFiles = files.filter(file =>
+        file.name.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    const cleanFileName = (name: string) => {
+        if (!name) return '';
+        const parts = name.split('_');
+        if (parts.length > 1 && parts[0].length >= 10 && /^\d+$/.test(parts[0])) {
+            return parts.slice(1).join('_');
+        }
+        return name;
+    };
+
     const renderItem = ({ item }: { item: FileItem }) => {
-        // Parse nice name removing timestamp prefix if possible
-        const displayName = item.name.includes('_') ? item.name.substring(item.name.indexOf('_') + 1) : item.name;
+        const displayName = cleanFileName(item.name);
         const date = new Date(item.created_at).toLocaleDateString();
 
         return (
             <View style={styles.fileCard}>
                 <View style={styles.fileHeader}>
-                    {/* Changed from TouchableOpacity to View to disable click-to-open */}
                     <View style={styles.fileInfo}>
                         <View style={styles.iconContainer}>
                             <Feather name="file-text" size={24} color="#5B50F6" />
@@ -209,11 +222,11 @@ export default function LibraryScreen() {
                         <View style={styles.textContainer}>
                             <Text style={styles.fileName} numberOfLines={1}>{displayName}</Text>
                             <View style={styles.metaRow}>
-                                <Text style={styles.fileDate}>Uploaded: {date}</Text>
+                                <Text style={styles.fileDate}>{date}</Text>
                                 {item.isSummarized && (
                                     <View style={styles.summaryBadge}>
-                                        <Feather name="check-circle" size={10} color="#2ECC71" />
-                                        <Text style={styles.summaryBadgeText}>Summarized</Text>
+                                        <Feather name="zap" size={10} color="#5B50F6" />
+                                        <Text style={styles.summaryBadgeText}>Analyzed</Text>
                                     </View>
                                 )}
                             </View>
@@ -221,31 +234,27 @@ export default function LibraryScreen() {
                     </View>
 
                     <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.name)}>
-                        <Feather name="trash-2" size={20} color="#FF3B30" />
+                        <Feather name="trash-2" size={18} color="#FF3B30" />
                     </TouchableOpacity>
                 </View>
 
                 <View style={styles.divider} />
 
                 <View style={styles.actionRow}>
-                    {/* New Open Button */}
                     <TouchableOpacity style={styles.actionBtn} onPress={() => handleOpen(item.name)}>
-                        <Feather name="eye" size={16} color="#5B50F6" />
-                        <Text style={styles.actionText}>Open</Text>
+                        <Feather name="eye" size={14} color="#5B50F6" />
+                        <Text style={styles.actionText}>VIEW PDF</Text>
                     </TouchableOpacity>
-
                     <TouchableOpacity style={styles.actionBtn} onPress={() => downloadAndNavigate(item, 'Summary')}>
-                        <Feather name="align-left" size={16} color="#5B50F6" />
+                        <Feather name="align-left" size={14} color="#5B50F6" />
                         <Text style={styles.actionText}>Summary</Text>
                     </TouchableOpacity>
-
                     <TouchableOpacity style={styles.actionBtn} onPress={() => downloadAndNavigate(item, 'Quiz')}>
-                        <Feather name="help-circle" size={16} color="#5B50F6" />
+                        <Feather name="help-circle" size={14} color="#5B50F6" />
                         <Text style={styles.actionText}>Quiz</Text>
                     </TouchableOpacity>
-
                     <TouchableOpacity style={styles.actionBtn} onPress={() => downloadAndNavigate(item, 'Flashcards')}>
-                        <Feather name="layers" size={16} color="#5B50F6" />
+                        <Feather name="layers" size={14} color="#5B50F6" />
                         <Text style={styles.actionText}>Cards</Text>
                     </TouchableOpacity>
                 </View>
@@ -260,14 +269,27 @@ export default function LibraryScreen() {
                 {uploading ? (
                     <ActivityIndicator size="small" color="#5B50F6" />
                 ) : (
-                    <TouchableOpacity onPress={handlePickAndUpload}>
-                        <Feather name="plus-circle" size={24} color="#5B50F6" />
+                    <TouchableOpacity style={styles.addBtn} onPress={handlePickAndUpload}>
+                        <Feather name="plus" size={20} color="#FFF" />
                     </TouchableOpacity>
                 )}
             </View>
 
+            <View style={styles.searchContainer}>
+                <View style={styles.searchInputWrapper}>
+                    <Feather name="search" size={18} color="#8F9BB3" style={styles.searchIcon} />
+                    <TextInput
+                        style={styles.searchInput}
+                        placeholder="Search documents..."
+                        placeholderTextColor="#A5B0C1"
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                    />
+                </View>
+            </View>
+
             <FlatList
-                data={files}
+                data={filteredFiles}
                 renderItem={renderItem}
                 keyExtractor={item => item.id}
                 contentContainerStyle={styles.listContent}
@@ -275,10 +297,12 @@ export default function LibraryScreen() {
                 ListEmptyComponent={
                     !loading ? (
                         <View style={styles.emptyContainer}>
-                            <Feather name="folder" size={48} color="#ccc" />
-                            <Text style={styles.emptyText}>No files uploaded yet.</Text>
+                            <View style={styles.emptyIconBg}>
+                                <Feather name="folder" size={40} color="#D0D7DE" />
+                            </View>
+                            <Text style={styles.emptyText}>No documents found</Text>
                             <TouchableOpacity style={styles.uploadBtn} onPress={handlePickAndUpload} disabled={uploading}>
-                                <Text style={styles.uploadBtnText}>{uploading ? 'Uploading...' : 'Upload a PDF'}</Text>
+                                <Text style={styles.uploadBtnText}>Upload First Note</Text>
                             </TouchableOpacity>
                         </View>
                     ) : null
@@ -294,29 +318,63 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingVertical: 15,
-        backgroundColor: '#FFF',
-        borderBottomWidth: 1,
-        borderBottomColor: '#F0F2F5',
+        paddingHorizontal: 24,
+        paddingVertical: 16,
     },
-    headerTitle: { fontSize: 22, fontWeight: 'bold', color: '#1A1A1A' },
-    listContent: { padding: 20 },
+    headerTitle: { fontSize: 28, fontWeight: 'bold', color: '#1A1A1A', letterSpacing: -0.5 },
+    addBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#5B50F6',
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#5B50F6',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    searchContainer: {
+        paddingHorizontal: 20,
+        marginBottom: 10,
+    },
+    searchInputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 24, // Pill shaped
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.04,
+        shadowRadius: 12,
+        elevation: 3,
+        borderWidth: 1,
+        borderColor: '#F0F3FF',
+    },
+    searchIcon: { marginRight: 10 },
+    searchInput: { flex: 1, fontSize: 15, color: '#1A1A1A' },
+    listContent: { padding: 20, paddingBottom: 40 },
     fileCard: {
         backgroundColor: '#FFF',
-        borderRadius: 16,
-        padding: 16,
-        marginBottom: 12,
+        borderRadius: 28,
+        padding: 20,
+        marginBottom: 20,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 5,
-        elevation: 2,
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.06,
+        shadowRadius: 24,
+        elevation: 8,
+        borderWidth: 1,
+        borderColor: '#F2F5FF',
     },
     fileHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        marginBottom: 16,
     },
     fileInfo: {
         flex: 1,
@@ -324,58 +382,95 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     iconContainer: {
-        width: 40,
-        height: 40,
-        backgroundColor: '#F4F3FF',
-        borderRadius: 10,
+        width: 52,
+        height: 52,
+        backgroundColor: '#F8F9FF',
+        borderRadius: 18,
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 12,
+        marginRight: 16,
+        borderWidth: 1,
+        borderColor: '#EEF2FF',
     },
     textContainer: { flex: 1 },
-    fileName: { fontSize: 16, fontWeight: '600', color: '#333', marginBottom: 4 },
-    fileDate: { fontSize: 12, color: '#888' },
-    deleteBtn: { padding: 8 },
-    divider: { height: 1, backgroundColor: '#F0F2F5', marginVertical: 12 },
+    fileName: {
+        fontSize: 17,
+        fontWeight: '700',
+        color: '#1A1A2E',
+        marginBottom: 4,
+        letterSpacing: -0.2,
+    },
+    fileDate: {
+        fontSize: 13,
+        color: '#94A3B8',
+        fontWeight: '600'
+    },
+    deleteBtn: {
+        width: 40,
+        height: 40,
+        backgroundColor: '#FFF1F1',
+        borderRadius: 12,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    divider: {
+        height: 1,
+        backgroundColor: '#F1F5F9',
+        marginVertical: 4,
+    },
     actionRow: {
         flexDirection: 'row',
-        justifyContent: 'space-around',
+        marginTop: 16,
+        gap: 8,
     },
     actionBtn: {
+        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 6,
-        paddingHorizontal: 12,
-        backgroundColor: '#F8F9FE',
-        borderRadius: 8,
+        justifyContent: 'center',
+        paddingVertical: 12,
+        backgroundColor: '#F1F4FF',
+        borderRadius: 14,
     },
     actionText: {
         marginLeft: 6,
         fontSize: 12,
-        fontWeight: '600',
+        fontWeight: '800',
         color: '#5B50F6',
+        letterSpacing: 0.3,
     },
-    emptyContainer: { alignItems: 'center', marginTop: 100 },
-    emptyText: { marginTop: 10, fontSize: 16, color: '#888', marginBottom: 20 },
-    uploadBtn: { backgroundColor: '#5B50F6', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 },
-    uploadBtnText: { color: '#FFF', fontWeight: 'bold' },
+    emptyContainer: { alignItems: 'center', marginTop: 80, paddingHorizontal: 40 },
+    emptyIconBg: {
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        backgroundColor: '#F0F3FF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 20,
+    },
+    emptyText: { fontSize: 18, color: '#8F9BB3', fontWeight: '600', marginBottom: 24, textAlign: 'center' },
+    uploadBtn: { backgroundColor: '#5B50F6', paddingHorizontal: 24, paddingVertical: 14, borderRadius: 16 },
+    uploadBtnText: { color: '#FFF', fontWeight: 'bold', fontSize: 15 },
     metaRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        marginTop: 2,
     },
     summaryBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#E8F5E9',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 8,
+        backgroundColor: '#ECFDF5',
+        paddingHorizontal: 10,
+        paddingVertical: 3,
+        borderRadius: 12,
         marginLeft: 8,
     },
     summaryBadgeText: {
-        fontSize: 10,
-        color: '#2ECC71',
-        fontWeight: 'bold',
+        fontSize: 11,
+        color: '#10B981',
+        fontWeight: '800',
         marginLeft: 4,
+        textTransform: 'uppercase',
     },
 });

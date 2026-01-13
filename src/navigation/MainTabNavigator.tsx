@@ -54,27 +54,27 @@ export default function MainTabNavigator() {
             <Tab.Screen
                 name="HomeTab"
                 component={HomeScreen}
-                options={{ title: 'HOME' }}
+                options={{ title: 'Home' }}
             />
             <Tab.Screen
                 name="LibraryTab"
                 component={LibraryScreen}
-                options={{ title: 'LIBRARY' }}
+                options={{ title: 'Library' }}
             />
             <Tab.Screen
                 name="StudyTab"
-                component={NoteUploadScreen} // Or maybe just a placeholder if they upload via modal
-                options={{ title: 'STUDY' }}
+                component={NoteUploadScreen}
+                options={{ title: 'Study' }}
             />
             <Tab.Screen
                 name="StatsTab"
                 component={StatsScreen}
-                options={{ title: 'STATS' }}
+                options={{ title: 'Stats' }}
             />
             <Tab.Screen
                 name="SettingsTab"
                 component={SettingsScreen}
-                options={{ title: 'SETTINGS' }}
+                options={{ title: 'Settings' }}
             />
         </Tab.Navigator>
     );

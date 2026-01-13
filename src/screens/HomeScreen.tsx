@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -62,7 +62,73 @@ export default function HomeScreen() {
 
     const handlePickAndUpload = async () => {
         if (!user) return;
-        // ... (existing code) ...
+
+        Alert.alert(
+            'Transform Material',
+            'Choose how you want to provide your study content:',
+            [
+                {
+                    text: 'Paste Notes',
+                    onPress: () => navigation.navigate('Quiz')
+                },
+                {
+                    text: 'Upload PDF',
+                    onPress: async () => {
+                        try {
+                            const result = await DocumentPicker.getDocumentAsync({
+                                type: ['application/pdf'],
+                                copyToCacheDirectory: true,
+                            });
+
+                            if (result.canceled) return;
+
+                            const file = result.assets[0];
+                            setUploading(true);
+
+                            // Create form data
+                            const formData = new FormData();
+                            formData.append('file', {
+                                uri: file.uri,
+                                name: file.name,
+                                type: file.mimeType || 'application/octet-stream',
+                            } as any);
+
+                            // Process file name
+                            const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+                            const fileNameToUpload = `${user.id}/${Date.now()}_${sanitizedFileName}`;
+
+                            // Upload to Supabase
+                            const { error } = await supabase.storage
+                                .from('notes')
+                                .upload(fileNameToUpload, formData, {
+                                    contentType: file.mimeType ?? undefined,
+                                    upsert: false
+                                });
+
+                            if (error) throw error;
+
+                            // Get Public URL
+                            const { data: { publicUrl } } = supabase.storage
+                                .from('notes')
+                                .getPublicUrl(fileNameToUpload);
+
+                            // Navigate to Quiz with params
+                            navigation.navigate('Quiz', {
+                                fileUrl: publicUrl,
+                                fileName: file.name
+                            });
+
+                        } catch (error: any) {
+                            console.log('Pick/Upload error:', error);
+                            Alert.alert('Error', error.message || 'Failed to process file.');
+                        } finally {
+                            setUploading(false);
+                        }
+                    }
+                },
+                { text: 'Cancel', style: 'cancel' }
+            ]
+        );
     };
 
     // ... (existing helper functions) ...
@@ -93,10 +159,11 @@ export default function HomeScreen() {
             {/* Header */}
             <View style={styles.header}>
                 <View style={styles.logoRow}>
-                    <View style={styles.logoContainer}>
-                        <Feather name="zap" size={24} color="white" />
-                    </View>
-                    <Text style={styles.headerTitle}>StudyBuddy</Text>
+                    <Image
+                        source={require('../../assets/icon.png')}
+                        style={styles.headerLogo}
+                    />
+                    <Text style={styles.headerTitle}>AI Study Buddy</Text>
                 </View>
                 <TouchableOpacity style={styles.avatar} onPress={() => navigation.navigate('SettingsTab')}>
                     {user?.user_metadata?.avatar_url ? (
@@ -128,7 +195,7 @@ export default function HomeScreen() {
                 <View style={styles.statsRow}>
                     <TouchableOpacity
                         style={styles.statCard}
-                        onPress={() => navigation.navigate('Stats')}
+                        onPress={() => navigation.navigate('StatsTab')}
                     >
                         <View style={styles.statIconBg}>
                             <Feather name="layers" size={20} color="#5B50F6" />
@@ -139,7 +206,7 @@ export default function HomeScreen() {
 
                     <TouchableOpacity
                         style={styles.statCard}
-                        onPress={() => navigation.navigate('Stats')}
+                        onPress={() => navigation.navigate('StatsTab')}
                     >
                         <View style={[styles.statIconBg, { backgroundColor: '#E0F8E9' }]}>
                             <Feather name="bar-chart-2" size={20} color="#2ECC71" />
@@ -181,94 +248,82 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#F8F9FE',
     },
-    container: { // Kept for backward compatibility if needed, but safeArea is primary
-        flex: 1,
-        backgroundColor: '#F8F9FE',
-    },
     scrollContent: {
         padding: 20,
-        paddingBottom: 100,
+        paddingBottom: 40,
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: 20,
-        paddingVertical: 10,
-        marginBottom: 10,
+        paddingVertical: 12,
     },
     logoRow: {
         flexDirection: 'row',
         alignItems: 'center',
     },
-    logoContainer: {
+    headerLogo: {
         width: 40,
         height: 40,
-        borderRadius: 12,
-        backgroundColor: '#5B50F6',
-        justifyContent: 'center',
-        alignItems: 'center',
+        borderRadius: 20,
         marginRight: 10,
-        shadowColor: '#5B50F6',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 4,
     },
     headerTitle: {
-        fontSize: 24,
+        fontSize: 22,
         fontWeight: 'bold',
         color: '#1A1A1A',
         letterSpacing: -0.5,
     },
     avatar: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#EFEEFE',
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        backgroundColor: '#FFFFFF',
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#fff',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,
         elevation: 2,
+        borderWidth: 2,
+        borderColor: '#FFF',
     },
     avatarText: {
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: 'bold',
         color: '#5B50F6',
     },
     heroCard: {
-        borderRadius: 24,
-        padding: 24,
+        borderRadius: 32,
+        padding: 28,
         marginBottom: 24,
         shadowColor: '#5B50F6',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.25,
-        shadowRadius: 16,
-        elevation: 8,
-        minHeight: 160,
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.3,
+        shadowRadius: 20,
+        elevation: 10,
+        minHeight: 180,
         justifyContent: 'center',
     },
     heroGreeting: {
-        color: 'rgba(255,255,255,0.9)',
-        fontSize: 16,
+        color: 'rgba(255,255,255,0.85)',
+        fontSize: 14,
         fontWeight: '600',
         marginBottom: 4,
         textTransform: 'uppercase',
-        letterSpacing: 1,
+        letterSpacing: 1.2,
     },
     heroWelcome: {
         color: '#FFF',
-        fontSize: 32,
+        fontSize: 34,
         fontWeight: 'bold',
         marginBottom: 12,
+        letterSpacing: -0.5,
     },
     heroQuestion: {
-        color: 'rgba(255,255,255,0.9)',
+        color: 'rgba(255,255,255,0.95)',
         fontSize: 15,
         lineHeight: 22,
         fontWeight: '500',
@@ -282,57 +337,60 @@ const styles = StyleSheet.create({
     statCard: {
         backgroundColor: '#FFF',
         width: '48%',
-        padding: 20,
-        borderRadius: 24,
+        padding: 24,
+        borderRadius: 28,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 12,
-        elevation: 3,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.04,
+        shadowRadius: 16,
+        elevation: 4,
         alignItems: 'flex-start',
     },
     statIconBg: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
-        backgroundColor: '#EFEEFE',
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: '#F0EFFF',
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 12,
+        marginBottom: 16,
     },
     statValue: {
         color: '#1A1A1A',
-        fontSize: 24,
+        fontSize: 26,
         fontWeight: 'bold',
         marginBottom: 4,
     },
     statLabel: {
         color: '#8F9BB3',
         fontSize: 13,
-        fontWeight: '600',
+        fontWeight: '700',
     },
-
     transformCard: {
-        borderWidth: 2,
-        borderColor: '#E4E9F2',
-        borderStyle: 'dashed',
-        borderRadius: 24,
-        padding: 30,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 32,
+        padding: 32,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#fbfbff',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.05,
+        shadowRadius: 20,
+        elevation: 6,
+        borderWidth: 1,
+        borderColor: '#F0F3FF',
     },
     transformIconContainer: {
-        width: 64,
-        height: 64,
-        borderRadius: 20,
+        width: 72,
+        height: 72,
+        borderRadius: 24,
         backgroundColor: '#F4F3FF',
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 20,
     },
     transformTitle: {
-        fontSize: 18,
+        fontSize: 20,
         fontWeight: 'bold',
         color: '#1A1A1A',
         marginBottom: 8,
@@ -343,5 +401,6 @@ const styles = StyleSheet.create({
         color: '#8F9BB3',
         textAlign: 'center',
         lineHeight: 22,
+        maxWidth: '80%',
     },
 });

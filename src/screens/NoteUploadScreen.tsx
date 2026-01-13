@@ -12,12 +12,10 @@ import { supabase } from '../services/supabase';
 export default function NoteUploadScreen() {
     const { user } = useAuth();
 
-    // Smart Study State
-    const [weakTopics, setWeakTopics] = useState<string[]>([]);
-    const [studyGuide, setStudyGuide] = useState('');
+    const [allStudyData, setAllStudyData] = useState<any[]>([]);
+    const [selectedDocIndex, setSelectedDocIndex] = useState(0);
     const [guideLoading, setGuideLoading] = useState(false);
-    const [sourceText, setSourceText] = useState('');
-    const [quizFileName, setQuizFileName] = useState('');
+    const [studyGuide, setStudyGuide] = useState('');
 
     const navigation = useNavigation<NativeStackNavigationProp<any>>();
 
@@ -28,50 +26,30 @@ export default function NoteUploadScreen() {
     );
 
     const loadStudyData = async () => {
+        if (!user) return;
         try {
-            // 1. Try Local Storage first
-            const topicsData = await AsyncStorage.getItem('last_quiz_weak_topics');
-            const sourceData = await AsyncStorage.getItem('last_quiz_source_text');
-            const fileNameData = await AsyncStorage.getItem('last_quiz_file_name');
-            const guideData = await AsyncStorage.getItem('last_quiz_study_guide');
+            console.log('Fetching all study data from backend...');
+            const { data, error } = await supabase
+                .from('user_study_data')
+                .select('*')
+                .eq('user_id', user.id)
+                .order('updated_at', { ascending: false });
 
-            if (topicsData) setWeakTopics(JSON.parse(topicsData));
-            if (sourceData) setSourceText(sourceData);
-            if (fileNameData) setQuizFileName(fileNameData);
-            if (guideData) setStudyGuide(guideData);
-
-            // 2. If missing local data, try fetching from Backend
-            if (user && (!topicsData || !sourceData)) {
-                console.log('Fetching study data from backend...');
-                const { data, error } = await supabase
-                    .from('user_study_data')
-                    .select('*')
-                    .eq('user_id', user.id)
-                    .single();
-
-                if (data && !error) {
-                    if (data.weak_topics) {
-                        setWeakTopics(data.weak_topics);
-                        await AsyncStorage.setItem('last_quiz_weak_topics', JSON.stringify(data.weak_topics));
-                    }
-                    if (data.source_text) {
-                        setSourceText(data.source_text);
-                        await AsyncStorage.setItem('last_quiz_source_text', data.source_text);
-                    }
-                    if (data.quiz_filename) {
-                        setQuizFileName(data.quiz_filename);
-                        await AsyncStorage.setItem('last_quiz_file_name', data.quiz_filename);
-                    }
-                    if (data.study_guide) {
-                        setStudyGuide(data.study_guide);
-                        await AsyncStorage.setItem('last_quiz_study_guide', data.study_guide);
-                    }
+            if (data && !error) {
+                setAllStudyData(data);
+                if (data[0]) {
+                    setStudyGuide(data[0].study_guide || '');
                 }
             }
         } catch (e) {
             console.log('Error loading study data:', e);
         }
     };
+
+    const currentData = allStudyData[selectedDocIndex] || null;
+    const weakTopics = currentData?.weak_topics || [];
+    const sourceText = currentData?.source_text || '';
+    const quizFileName = currentData?.quiz_filename || '';
 
     const handleGenerateStudyGuide = async () => {
         if (weakTopics.length === 0 || !sourceText) {
@@ -86,15 +64,19 @@ export default function NoteUploadScreen() {
             // Save locally
             await AsyncStorage.setItem('last_quiz_study_guide', guide);
 
-            // Sync to backend
-            if (user) {
+            // Sync to backend via upsert
+            if (user && quizFileName) {
                 await supabase
                     .from('user_study_data')
-                    .update({
+                    .upsert({
+                        user_id: user.id,
+                        quiz_filename: quizFileName,
                         study_guide: guide,
                         updated_at: new Date().toISOString()
-                    })
-                    .eq('user_id', user.id);
+                    }, { onConflict: 'user_id, quiz_filename' });
+
+                // Refresh local list
+                loadStudyData();
             }
         } catch (error) {
             Alert.alert('Error', 'Failed to generate study guide.');
@@ -103,6 +85,32 @@ export default function NoteUploadScreen() {
         }
     };
 
+    const renderFormattedText = (text: string) => {
+        if (!text) return null;
+
+        // Simple regex to split text by **bold** markers
+        const parts = text.split(/(\*\*.*?\*\*)/g);
+
+        return (
+            <Text>
+                {parts.map((part, index) => {
+                    if (part.startsWith('**') && part.endsWith('**')) {
+                        return (
+                            <Text key={index} style={{ fontWeight: 'bold' }}>
+                                {part.slice(2, -2)}
+                            </Text>
+                        );
+                    }
+                    // For non-bold parts, strip out any remaining # or * symbols
+                    const cleanedPart = part.replace(/[#*]/g, '');
+                    return <Text key={index}>{cleanedPart}</Text>;
+                })}
+            </Text>
+        );
+    };
+
+    const cleanFileName = (name: string) => (name || '').replace(/^\d{10,}_/, '');
+
     return (
         <SafeAreaView style={styles.safeArea}>
             <View style={styles.header}>
@@ -110,15 +118,35 @@ export default function NoteUploadScreen() {
             </View>
 
             <ScrollView contentContainerStyle={styles.scrollContent}>
+                {allStudyData.length > 1 && (
+                    <View style={styles.docSelector}>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            {allStudyData.map((data, idx) => (
+                                <TouchableOpacity
+                                    key={idx}
+                                    style={[styles.docTab, selectedDocIndex === idx && styles.activeDocTab]}
+                                    onPress={() => {
+                                        setSelectedDocIndex(idx);
+                                        setStudyGuide(data.study_guide || '');
+                                    }}
+                                >
+                                    <Text style={[styles.docTabText, selectedDocIndex === idx && styles.activeDocTabText]}>
+                                        {cleanFileName(data.quiz_filename)}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
+                    </View>
+                )}
 
                 {/* Smart Study Focus Section */}
-                {weakTopics.length > 0 ? (
+                {currentData ? (
                     <View style={styles.focusSection}>
                         <View style={styles.focusHeader}>
                             <View style={styles.iconContainer}>
                                 <Feather name="target" size={24} color="#5B50F6" />
                             </View>
-                            <Text style={styles.focusTitle}>Focus Areas: {quizFileName}</Text>
+                            <Text style={styles.focusTitle}>Focus Areas: {cleanFileName(quizFileName)}</Text>
                         </View>
 
                         <View style={styles.tagsRow}>
@@ -130,14 +158,14 @@ export default function NoteUploadScreen() {
                             ))}
                         </View>
 
-                        <Text style={styles.sourceText}>Based on: {quizFileName}</Text>
+                        <Text style={styles.sourceText}>Based on: {cleanFileName(quizFileName)}</Text>
 
                         <View style={styles.divider} />
 
                         {!studyGuide && !guideLoading && (
                             <TouchableOpacity style={styles.studyGuideBtn} onPress={handleGenerateStudyGuide}>
                                 <Feather name="book-open" size={20} color="white" style={{ marginRight: 10 }} />
-                                <Text style={styles.studyGuideBtnText}>Generate Tailored Study Guide</Text>
+                                <Text style={styles.studyGuideBtnText}>Generate Weekly Study Plan</Text>
                                 <Feather name="arrow-right" size={16} color="white" style={{ marginLeft: 10 }} />
                             </TouchableOpacity>
                         )}
@@ -145,14 +173,14 @@ export default function NoteUploadScreen() {
                         {guideLoading && (
                             <View style={styles.loadingContainer}>
                                 <ActivityIndicator size="large" color="#5B50F6" />
-                                <Text style={styles.loadingText}>Structuring knowledge...</Text>
+                                <Text style={styles.loadingText}>Designing your weekly plan...</Text>
                             </View>
                         )}
 
                         {studyGuide ? (
                             <View style={styles.guideCard}>
                                 <View style={styles.guideHeader}>
-                                    <Text style={styles.guideTitle}>📚 Personal Study Plan</Text>
+                                    <Text style={styles.guideTitle}>📚 Weekly Study Plan</Text>
                                     <TouchableOpacity onPress={async () => {
                                         setStudyGuide('');
                                         await AsyncStorage.removeItem('last_quiz_study_guide');
@@ -162,7 +190,7 @@ export default function NoteUploadScreen() {
                                         <Feather name="x-circle" size={24} color="#FF3B30" />
                                     </TouchableOpacity>
                                 </View>
-                                <Text style={styles.guideText}>{studyGuide}</Text>
+                                <Text style={styles.guideText}>{renderFormattedText(studyGuide)}</Text>
 
                                 <TouchableOpacity style={styles.finishBtn} onPress={async () => {
                                     setStudyGuide('');
@@ -197,110 +225,130 @@ const styles = StyleSheet.create({
         backgroundColor: '#F8F9FE',
     },
     header: {
-        paddingHorizontal: 20,
-        paddingVertical: 15,
-        backgroundColor: '#fff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#F0F0F0',
+        paddingHorizontal: 24,
+        paddingVertical: 16,
     },
     headerTitle: {
-        fontSize: 22,
+        fontSize: 28,
         fontWeight: 'bold',
         color: '#1A1A1A',
+        letterSpacing: -0.5,
     },
     scrollContent: {
-        padding: 20,
+        padding: 24,
+        paddingTop: 12,
         paddingBottom: 40,
+    },
+    docSelector: {
+        marginBottom: 20,
+    },
+    docTab: {
+        backgroundColor: '#fff',
+        paddingHorizontal: 20,
+        paddingVertical: 10,
+        borderRadius: 20,
+        marginRight: 10,
+        borderWidth: 1,
+        borderColor: '#F0F3FF',
+    },
+    activeDocTab: {
+        backgroundColor: '#5B50F6',
+        borderColor: '#5B50F6',
+    },
+    docTabText: {
+        color: '#8F9BB3',
+        fontWeight: '600',
+        fontSize: 13,
+    },
+    activeDocTabText: {
+        color: '#fff',
     },
     focusSection: {
         backgroundColor: '#fff',
-        borderRadius: 24,
-        padding: 24,
-        elevation: 4,
+        borderRadius: 32,
+        padding: 28,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.05,
+        shadowRadius: 20,
+        elevation: 6,
+        borderWidth: 1,
+        borderColor: '#F0F3FF',
     },
     focusHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 20,
     },
     iconContainer: {
-        width: 44,
-        height: 44,
-        borderRadius: 12,
-        backgroundColor: '#EFEEFE',
+        width: 48,
+        height: 48,
+        borderRadius: 14,
+        backgroundColor: '#F4F3FF',
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 14,
+        marginRight: 16,
     },
     focusTitle: {
         fontSize: 20,
         fontWeight: 'bold',
         color: '#1A1A1A',
         flex: 1,
-    },
-    focusSubtitle: {
-        fontSize: 15,
-        color: '#666',
-        lineHeight: 22,
-        marginBottom: 20,
+        letterSpacing: -0.3,
     },
     tagsRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        marginBottom: 10,
+        marginBottom: 8,
     },
     topicTag: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#fff',
+        backgroundColor: '#F8F9FE',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 16,
+        marginRight: 12,
+        marginBottom: 12,
         borderWidth: 1,
-        borderColor: '#E0E0E0',
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 20,
-        marginRight: 10,
-        marginBottom: 10,
+        borderColor: '#E0E7FF',
     },
     bulletPoint: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
+        width: 8,
+        height: 8,
+        borderRadius: 4,
         backgroundColor: '#FF3B30',
-        marginRight: 8,
+        marginRight: 10,
     },
     topicText: {
-        color: '#333',
+        color: '#1A1A1A',
         fontSize: 14,
-        fontWeight: '600',
+        fontWeight: 'bold',
     },
     sourceText: {
-        fontSize: 12,
-        color: '#888',
-        marginBottom: 15,
-        fontStyle: 'italic',
+        fontSize: 13,
+        color: '#8F9BB3',
+        marginBottom: 16,
+        fontWeight: '500',
     },
     divider: {
         height: 1,
-        backgroundColor: '#F0F0F0',
-        marginVertical: 20,
+        backgroundColor: '#F8F9FE',
+        marginVertical: 24,
     },
     studyGuideBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: '#5B50F6',
-        paddingVertical: 16,
-        paddingHorizontal: 24,
-        borderRadius: 16,
+        paddingVertical: 18,
+        paddingHorizontal: 28,
+        borderRadius: 18,
         shadowColor: '#5B50F6',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 6,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.25,
+        shadowRadius: 12,
+        elevation: 8,
     },
     studyGuideBtnText: {
         color: 'white',
@@ -309,81 +357,92 @@ const styles = StyleSheet.create({
     },
     loadingContainer: {
         alignItems: 'center',
-        marginVertical: 20,
+        marginVertical: 32,
     },
     loadingText: {
-        marginTop: 12,
-        color: '#666',
-        fontSize: 14,
+        marginTop: 16,
+        color: '#8F9BB3',
+        fontSize: 15,
+        fontWeight: '600',
     },
     guideCard: {
-        marginTop: 10,
-        backgroundColor: '#F8F9FE',
-        borderRadius: 16,
-        padding: 20,
+        marginTop: 16,
+        backgroundColor: '#FAFBFF',
+        borderRadius: 24,
+        padding: 24,
         borderWidth: 1,
-        borderColor: '#E0E0E0',
+        borderColor: '#E0E7FF',
     },
     guideHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 20,
     },
     guideTitle: {
         fontSize: 18,
         fontWeight: 'bold',
         color: '#1A1A1A',
+        letterSpacing: -0.3,
     },
     guideText: {
         fontSize: 15,
-        lineHeight: 26,
-        color: '#333',
+        lineHeight: 28,
+        color: '#1A1A1A',
     },
     finishBtn: {
-        marginTop: 20,
+        marginTop: 32,
         alignSelf: 'center',
-        paddingVertical: 10,
-        paddingHorizontal: 20,
+        paddingVertical: 12,
+        paddingHorizontal: 24,
+        backgroundColor: '#F4F3FF',
+        borderRadius: 14,
     },
     finishBtnText: {
         color: '#5B50F6',
-        fontWeight: '600',
+        fontWeight: 'bold',
         fontSize: 15,
     },
     emptyState: {
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 60,
-        paddingHorizontal: 20,
+        marginTop: 80,
+        paddingHorizontal: 32,
     },
     emptyIconBg: {
         width: 100,
         height: 100,
         borderRadius: 50,
-        backgroundColor: '#EFEEFE',
+        backgroundColor: '#F4F3FF',
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 24,
+        marginBottom: 28,
     },
     emptyText: {
-        fontSize: 22,
+        fontSize: 24,
         fontWeight: 'bold',
         color: '#1A1A1A',
-        marginBottom: 10,
+        marginBottom: 12,
+        letterSpacing: -0.5,
     },
     emptySubtext: {
         fontSize: 16,
-        color: '#888',
+        color: '#8F9BB3',
         textAlign: 'center',
-        lineHeight: 24,
-        marginBottom: 30,
+        lineHeight: 26,
+        marginBottom: 32,
+        fontWeight: '500',
     },
     libraryBtn: {
-        backgroundColor: '#1A1A1A',
-        paddingVertical: 14,
-        paddingHorizontal: 30,
-        borderRadius: 12,
+        backgroundColor: '#5B50F6',
+        paddingVertical: 16,
+        paddingHorizontal: 32,
+        borderRadius: 16,
+        shadowColor: '#5B50F6',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.2,
+        shadowRadius: 10,
+        elevation: 4,
     },
     libraryBtnText: {
         color: 'white',

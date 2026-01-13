@@ -43,7 +43,7 @@ export default function RootNavigator() {
                         <Stack.Screen name="NoteUpload" component={NoteUploadScreen} options={{ title: 'Upload Note' }} />
                         <Stack.Screen name="Summary" component={SummaryScreen} options={{ title: 'AI Summary' }} />
                         <Stack.Screen name="Simplifier" component={SimplifierScreen} options={{ title: 'Concept Simplifier' }} />
-                        <Stack.Screen name="Quiz" component={QuizScreen} options={{ title: 'Quiz Creator' }} />
+                        <Stack.Screen name="Quiz" component={QuizScreen} options={{ title: 'Practice Mode' }} />
                         <Stack.Screen name="Flashcards" component={FlashcardScreen} options={{ title: 'Flashcards' }} />
                         <Stack.Screen name="Stats" component={StatsScreen} options={{ headerShown: false }} />
                     </>
